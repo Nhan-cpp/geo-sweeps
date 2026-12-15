@@ -1,0 +1,80 @@
+name: g-metrics-slot0
+
+on:
+  push:
+    branches: [g-metrics-slot0]
+
+permissions:
+  contents: read
+
+env:
+  MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+  EXPECTED_SPARROW_SHA: 67025bde09db35f4be84a6823d105ee9b0cc61cf535ab230a814fa8fda8d840c
+  EXPECTED_PS_SHA: 98a30deb3fde63738f89ac77cb487b10a21f659f995416d711b398107a205286
+
+jobs:
+  eval_slot0:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2 spyrrow==0.10.0 scipy==1.16.3 pytest==9.1.1
+      - uses: actions/cache/restore@v4
+        with:
+          path: _sparrow_i1_bin
+          key: sparrow-i1-6186a79-${{ runner.os }}
+          fail-on-cache-miss: true
+      - name: Assemble package, run Linux pytest, and run slot 0 paired BTC batch
+        run: |
+          set -euo pipefail
+          cp -a parity/switch_smoke_pkg _pkg
+          cp -a parity/robust1/overlay/. _pkg/
+          cp -a parity/g_metrics/overlay/. _pkg/
+          mkdir -p _pkg/solver/parity_i1/bin _pkg/solver/PS_WARM/bin
+          cp _sparrow_i1_bin/sparrow_i1 _pkg/solver/parity_i1/bin/sparrow_i1
+          cp lib/m_warm/bin/rebuilt_irregular _pkg/solver/PS_WARM/bin/rebuilt_irregular
+          chmod +x _pkg/solver/parity_i1/bin/sparrow_i1 _pkg/solver/PS_WARM/bin/rebuilt_irregular
+          test "$(sha256sum _pkg/solver/parity_i1/bin/sparrow_i1 | awk '{print $1}')" = "$EXPECTED_SPARROW_SHA"
+          test "$(sha256sum _pkg/solver/PS_WARM/bin/rebuilt_irregular | awk '{print $1}')" = "$EXPECTED_PS_SHA"
+          _pkg/solver/parity_i1/bin/sparrow_i1 --help > /dev/null
+
+          OUT_DIR="out_slot_0"
+          mkdir -p "$OUT_DIR"
+
+          (cd _pkg && python -m pytest -v solver/ checker/ | tee "../${OUT_DIR}/pytest_linux.log")
+
+          ITEMS=$(python -c "import json; b=json.load(open('parity/g_metrics/batches.json')); print(','.join(b['lenamkhanhh/geo-sweeps'][0]))")
+          echo "Repo=lenamkhanhh/geo-sweeps slot=0 items=$ITEMS"
+
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in e2e26/large/btc.tar.enc -out btc.tar.gz -pass env:MVP_ARTIFACT_KEY
+          IFS=',' read -ra CIDS <<< "$ITEMS"
+          TAR_ARGS=()
+          for cid in "${CIDS[@]}"; do
+            TAR_ARGS+=("large_data/btc/${cid}.json")
+          done
+          tar -xzf btc.tar.gz "${TAR_ARGS[@]}"
+          rm -f btc.tar.gz
+
+          python -u parity/g_metrics/run_early_exit.py \
+            --items "$ITEMS" \
+            --data-dir large_data/btc \
+            --pkg _pkg \
+            --out-dir "$OUT_DIR" \
+            --repo "lenamkhanhh/geo-sweeps" \
+            --slot 0 \
+            --budget 120 \
+            --seed 42 \
+            --cpus 3
+
+          rm -rf large_data
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: g-metrics-slot-0-fixed
+          path: out_slot_0
+          retention-days: 7

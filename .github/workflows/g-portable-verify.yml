@@ -1,0 +1,179 @@
+name: g-portable-verify
+on:
+  push:
+    branches: [g/portable-verify]
+permissions:
+  contents: read
+jobs:
+  pytest_and_abi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unpack g/portable and main, verify hashes, record ABI, run pytest
+        run: |
+          set -euo pipefail
+          mkdir -p pkg_portable pkg_main
+          tar -xzf pkg_portable.tar.gz -C pkg_portable
+          cp -a pkg_portable/. pkg_main/
+          tar -xzf main_bins.tar.gz -C pkg_main
+          (cd pkg_portable/solver/parity_i1/bin && sha256sum -c SHA256SUMS)
+          sha256sum -c <<'EOF'
+          f7cfebb1668366abbaf4b2650261445e07d7ca65adefe37a899375e9101688d7  pkg_portable/solver/parity_i1/bin/sparrow_i1
+          f92b744b7a6ca4dd0574fc410ff025d911ba0e7c68003b36205709f34b33e0f4  pkg_portable/solver/PS_WARM/bin/rebuilt_irregular
+          cbdde1da43b46bec5591a72a09fda885ae1695722fe63c19190b5367861b8f5c  pkg_portable/solver/PS_WARM/bin/warm_runner
+          EOF
+          (cd pkg_main/solver/parity_i1/bin && sha256sum -c SHA256SUMS)
+          sha256sum -c <<'EOF'
+          67025bde09db35f4be84a6823d105ee9b0cc61cf535ab230a814fa8fda8d840c  pkg_main/solver/parity_i1/bin/sparrow_i1
+          98a30deb3fde63738f89ac77cb487b10a21f659f995416d711b398107a205286  pkg_main/solver/PS_WARM/bin/rebuilt_irregular
+          726dd8c107e929d626ea502a280c108468b7a3d744b87826db3ece4839b1038d  pkg_main/solver/PS_WARM/bin/warm_runner
+          EOF
+          for f in pkg_main/solver/parity_i1/bin/sparrow_i1 pkg_main/solver/PS_WARM/bin/rebuilt_irregular pkg_main/solver/PS_WARM/bin/warm_runner pkg_portable/solver/parity_i1/bin/sparrow_i1 pkg_portable/solver/PS_WARM/bin/rebuilt_irregular pkg_portable/solver/PS_WARM/bin/warm_runner; do
+            sha256sum "$f"
+            file "$f"
+            readelf -d "$f" | grep NEEDED || true
+            for lib in GLIBC GLIBCXX CXXABI; do
+              objdump -T "$f" | grep 'UND' | grep -oE "${lib}_[0-9.]+" | sort -Vu | tail -1 || true
+            done
+          done | tee abi.txt
+          pkg_portable/solver/parity_i1/bin/sparrow_i1 --help > /dev/null
+          pkg_portable/solver/PS_WARM/bin/rebuilt_irregular -h > /dev/null || true
+          python -m pip install -q -r pkg_portable/requirements.lock.txt
+          (cd pkg_portable && python -m pytest -v solver/ checker/) | tee pytest.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pytest-and-abi
+          path: |
+            pytest.log
+            abi.txt
+          retention-days: 14
+
+  containers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        image: ["ubuntu:20.04", "ubuntu:22.04"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: lenamkhanhh/geo-sweeps
+          ref: c9c123aeb376acba94febd02ad31894a1bcf9891
+          sparse-checkout: e2e26/large
+          path: btc_repo
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - name: Run 3 BTC + unplaceable inside ${{ matrix.image }}
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+          CONTAINER_IMAGE: ${{ matrix.image }}
+          SOLVER_COMMIT: "7eac58e4ece1476c524103357f934a40c548f8fb"
+        run: |
+          set -euo pipefail
+          mkdir -p work/pkg_portable work/btc work/out
+          tar -xzf pkg_portable.tar.gz -C work/pkg_portable
+          (cd work/pkg_portable/solver/parity_i1/bin && sha256sum -c SHA256SUMS)
+          sha256sum -c <<'EOF'
+          f7cfebb1668366abbaf4b2650261445e07d7ca65adefe37a899375e9101688d7  work/pkg_portable/solver/parity_i1/bin/sparrow_i1
+          f92b744b7a6ca4dd0574fc410ff025d911ba0e7c68003b36205709f34b33e0f4  work/pkg_portable/solver/PS_WARM/bin/rebuilt_irregular
+          cbdde1da43b46bec5591a72a09fda885ae1695722fe63c19190b5367861b8f5c  work/pkg_portable/solver/PS_WARM/bin/warm_runner
+          EOF
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in btc_repo/e2e26/large/btc.tar.enc -out btc.tar.gz -pass env:MVP_ARTIFACT_KEY
+          tar -xzf btc.tar.gz large_data/btc/set_000000.json large_data/btc/set_000001.json large_data/btc/set_000003.json
+          mv large_data/btc/set_000000.json large_data/btc/set_000001.json large_data/btc/set_000003.json work/btc/
+          rm -rf btc.tar.gz large_data btc_repo
+          cp scripts/run_container.py work/run_container.py
+          cp "$(command -v uv)" work/uv
+          rc=0
+          docker run --rm -v "$PWD/work:/w" -w /w             -e CONTAINER_IMAGE -e GITHUB_RUN_ID -e GITHUB_REPOSITORY -e SOLVER_COMMIT             "$CONTAINER_IMAGE" bash -ec '
+              ./uv python install 3.12
+              ./uv venv --python 3.12
+              ./uv pip install -q -r pkg_portable/requirements.lock.txt
+              ./uv pip check
+              .venv/bin/python -u run_container.py
+            ' || rc=$?
+          rm -rf work/btc work/tmp
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: container-${{ strategy.job-index }}
+          path: work/out/container_rows.jsonl
+          retention-days: 14
+
+  paired30:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        batch: [{"id": "b00", "items": "set_000000,set_000001"}, {"id": "b01", "items": "set_000003,set_000005"}]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: lenamkhanhh/geo-sweeps
+          ref: c9c123aeb376acba94febd02ad31894a1bcf9891
+          sparse-checkout: e2e26/large
+          path: btc_repo
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run paired30 batch ${{ matrix.batch.id }}
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p pkg_portable pkg_main out_batch
+          tar -xzf pkg_portable.tar.gz -C pkg_portable
+          cp -a pkg_portable/. pkg_main/
+          tar -xzf main_bins.tar.gz -C pkg_main
+          (cd pkg_portable/solver/parity_i1/bin && sha256sum -c SHA256SUMS)
+          sha256sum -c <<'EOF'
+          f7cfebb1668366abbaf4b2650261445e07d7ca65adefe37a899375e9101688d7  pkg_portable/solver/parity_i1/bin/sparrow_i1
+          f92b744b7a6ca4dd0574fc410ff025d911ba0e7c68003b36205709f34b33e0f4  pkg_portable/solver/PS_WARM/bin/rebuilt_irregular
+          cbdde1da43b46bec5591a72a09fda885ae1695722fe63c19190b5367861b8f5c  pkg_portable/solver/PS_WARM/bin/warm_runner
+          EOF
+          (cd pkg_main/solver/parity_i1/bin && sha256sum -c SHA256SUMS)
+          sha256sum -c <<'EOF'
+          67025bde09db35f4be84a6823d105ee9b0cc61cf535ab230a814fa8fda8d840c  pkg_main/solver/parity_i1/bin/sparrow_i1
+          98a30deb3fde63738f89ac77cb487b10a21f659f995416d711b398107a205286  pkg_main/solver/PS_WARM/bin/rebuilt_irregular
+          726dd8c107e929d626ea502a280c108468b7a3d744b87826db3ece4839b1038d  pkg_main/solver/PS_WARM/bin/warm_runner
+          EOF
+          python -m pip install -q -r pkg_portable/requirements.lock.txt
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in btc_repo/e2e26/large/btc.tar.enc -out btc.tar.gz -pass env:MVP_ARTIFACT_KEY
+          IFS=',' read -ra CIDS <<< "${{ matrix.batch.items }}"
+          TAR_ARGS=()
+          for cid in "${CIDS[@]}"; do
+            TAR_ARGS+=("large_data/btc/${cid}.json")
+          done
+          tar -xzf btc.tar.gz "${TAR_ARGS[@]}"
+          rm -rf btc.tar.gz btc_repo
+          rc=0
+          python -u scripts/run_paired30.py             --batch-id "${{ matrix.batch.id }}"             --items "${{ matrix.batch.items }}"             --data-dir large_data/btc             --portable-pkg pkg_portable             --main-pkg pkg_main             --out-dir out_batch             --portable-commit "7eac58e4ece1476c524103357f934a40c548f8fb"             --main-commit "fd8f502f14f351abdef90050aa1d72fdbb13936b"             --budget 120             --seed 42 || rc=$?
+          rm -rf large_data
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-${{ matrix.batch.id }}
+          path: out_batch/paired_rows.jsonl
+          retention-days: 14

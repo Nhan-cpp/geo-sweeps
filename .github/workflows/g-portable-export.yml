@@ -1,0 +1,48 @@
+name: g-portable-export
+on:
+  push:
+    branches: [g/portable-export]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          repository: lenamkhanhh/geo-sweeps
+          github-token: ${{ github.token }}
+          run-id: 49605705908
+          pattern: native-*
+          merge-multiple: true
+      - env:
+          KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          for f in rust.enc ps.enc; do
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KEY -in "$f" | tar xz
+          done
+          chmod +x native/sparrow_i1 native/rebuilt_irregular native/warm_runner
+          sha256sum -c <<'EOF'
+          f7cfebb1668366abbaf4b2650261445e07d7ca65adefe37a899375e9101688d7  native/sparrow_i1
+          f92b744b7a6ca4dd0574fc410ff025d911ba0e7c68003b36205709f34b33e0f4  native/rebuilt_irregular
+          cbdde1da43b46bec5591a72a09fda885ae1695722fe63c19190b5367861b8f5c  native/warm_runner
+          EOF
+          ! readelf -d native/sparrow_i1 | grep NEEDED
+          for f in native/sparrow_i1 native/rebuilt_irregular native/warm_runner; do
+            sha256sum "$f"
+            file "$f"
+            readelf -d "$f" | grep NEEDED || true
+            for lib in GLIBC GLIBCXX CXXABI; do
+              objdump -T "$f" | grep 'UND' | grep -oE "${lib}_[0-9.]+" | sort -Vu | tail -1 || true
+            done
+          done | tee native/abi_portable.txt
+          native/sparrow_i1 --help > /dev/null
+          echo "sparrow_i1 --help OK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable-bins
+          path: native/
+          retention-days: 7

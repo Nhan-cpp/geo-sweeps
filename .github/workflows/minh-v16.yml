@@ -1,0 +1,40 @@
+name: minh-v16
+on:
+  push:
+    branches: [codex/minh-v16-run]
+permissions:
+  contents: read
+jobs:
+  pair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      max-parallel: 6
+      fail-fast: false
+      matrix:
+        case: ["set_000000", "set_000800", "set_000325", "set_000825", "set_000500", "set_000950"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - env:
+          KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in bundle.enc -pass env:KEY | tar xz
+      - run: pip install -q -r requirements.lock.txt
+      - name: Clone pinned v16 and build by its script
+        run: |
+          git clone -q https://github.com/minhkoytech/it-hackathon-2026-nesting minh
+          git -C minh checkout 11bf166ac719012026cbd162fc4e8cfce48d9886
+          bash minh/scripts/build_sparrow.sh
+      - run: |
+          chmod +x solver/parity_i1/bin/sparrow_i1 solver/PS_WARM/bin/*
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python -u run.py '${{ matrix.case }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v16-${{ matrix.case }}
+          path: rows.jsonl
+          retention-days: 30

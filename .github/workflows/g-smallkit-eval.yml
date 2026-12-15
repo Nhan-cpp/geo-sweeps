@@ -17,7 +17,7 @@ env:
 jobs:
   eval:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       max-parallel: 6
@@ -27,14 +27,66 @@ jobs:
             suite: pytest
             shard: 0
             shards: 1
-          - job_id: smallkit4_s0
-            suite: smallkit4
+          - job_id: thanh20_s0
+            suite: thanh20
             shard: 0
-            shards: 2
-          - job_id: smallkit4_s1
-            suite: smallkit4
+            shards: 5
+          - job_id: thanh20_s1
+            suite: thanh20
             shard: 1
-            shards: 2
+            shards: 5
+          - job_id: thanh20_s2
+            suite: thanh20
+            shard: 2
+            shards: 5
+          - job_id: thanh20_s3
+            suite: thanh20
+            shard: 3
+            shards: 5
+          - job_id: thanh20_s4
+            suite: thanh20
+            shard: 4
+            shards: 5
+          - job_id: btc50_s0
+            suite: btc50
+            shard: 0
+            shards: 10
+          - job_id: btc50_s1
+            suite: btc50
+            shard: 1
+            shards: 10
+          - job_id: btc50_s2
+            suite: btc50
+            shard: 2
+            shards: 10
+          - job_id: btc50_s3
+            suite: btc50
+            shard: 3
+            shards: 10
+          - job_id: btc50_s4
+            suite: btc50
+            shard: 4
+            shards: 10
+          - job_id: btc50_s5
+            suite: btc50
+            shard: 5
+            shards: 10
+          - job_id: btc50_s6
+            suite: btc50
+            shard: 6
+            shards: 10
+          - job_id: btc50_s7
+            suite: btc50
+            shard: 7
+            shards: 10
+          - job_id: btc50_s8
+            suite: btc50
+            shard: 8
+            shards: 10
+          - job_id: btc50_s9
+            suite: btc50
+            shard: 9
+            shards: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,7 +131,7 @@ jobs:
           if [ "$SUITE" = "pytest" ]; then
             _new_pkg/solver/parity_i1/bin/sparrow_i1 --help > /dev/null
             python _new_pkg/checker/validate_inputs.py parity/g_smallkit/cases | tee "$OUT_DIR/validate_inputs.log"
-            (cd _new_pkg && python -m pytest -v solver/ checker/ | tee "../$OUT_DIR/pytest.log")
+            (cd _new_pkg && PYTHONPATH="bench:${PYTHONPATH:-}" python -m pytest -v solver/ checker/ | tee "../$OUT_DIR/pytest.log")
             exit 0
           fi
 

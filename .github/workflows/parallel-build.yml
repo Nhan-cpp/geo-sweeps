@@ -1,0 +1,31 @@
+name: parallel-portable
+on:
+  push:
+    branches: [codex/parallel-1-build-a]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        kind: [rust, ps]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KEY -in bundle.enc | tar xz
+      - run: bash build.sh ${{ matrix.kind }}
+      - env:
+          KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: tar cz native | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KEY -out ${{ matrix.kind }}.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.kind }}
+          path: ${{ matrix.kind }}.enc
+          retention-days: 30

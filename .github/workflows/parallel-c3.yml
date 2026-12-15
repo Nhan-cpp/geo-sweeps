@@ -1,0 +1,65 @@
+name: parallel-c3
+on:
+  push:
+    branches: [codex/parallel-1-c3-b]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        entry: ["reference-3-set_000075", "reference-5-set_000125", "reference-8-set_000250", "reference-9-set_000275", "reference-10-set_000325", "reference-11-set_000350", "reference-13-set_000400", "reference-15-set_000450"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: packed
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: lenamkhanhh/geo-sweeps
+          ref: 80da495085f10e8b32285f8ab41d39dcb96fcde9
+          path: base
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /lib/
+            /parity/t1/
+            /parity/eval/dev40_plan.json
+            /e2e26/dev40.tar.enc
+            /e2e26/large/reference.tar.enc
+            /e2e26/large/reference.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49507076435
+          name: prep-${{ matrix.entry }}
+          path: prep
+      - working-directory: base
+        env:
+          KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          archive=e2e26/large/reference.tar.enc
+          if [[ '${{ matrix.entry }}' == dev40-* ]]; then archive=e2e26/dev40.tar.enc; fi
+          for f in ../packed/bundle.enc ../prep/prep.tar.enc "$archive"; do
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KEY -in "$f" | tar xz
+          done
+      - working-directory: base
+        run: |
+          entry='${{ matrix.entry }}'
+          plan=e2e26/large/reference.json
+          if [[ $entry == dev40-* ]]; then plan=parity/eval/dev40_plan.json; fi
+          PYTHONPATH=parity/t1:. python -u exact.py "$plan" "${entry##*-}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-${{ matrix.entry }}
+          path: base/rows.jsonl
+          retention-days: 14

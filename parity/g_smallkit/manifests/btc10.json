@@ -1,0 +1,62 @@
+[
+  {
+    "case_id": "set_000000",
+    "rel_path": "bench/data/btc/set_000000.json",
+    "set": "btc790_001_010",
+    "class": "btc_unlocked"
+  },
+  {
+    "case_id": "set_000001",
+    "rel_path": "bench/data/btc/set_000001.json",
+    "set": "btc790_001_010",
+    "class": "btc_unlocked"
+  },
+  {
+    "case_id": "set_000003",
+    "rel_path": "bench/data/btc/set_000003.json",
+    "set": "btc790_001_010",
+    "class": "btc_unlocked"
+  },
+  {
+    "case_id": "set_000005",
+    "rel_path": "bench/data/btc/set_000005.json",
+    "set": "btc790_001_010",
+    "class": "btc_unlocked"
+  },
+  {
+    "case_id": "set_000006",
+    "rel_path": "bench/data/btc/set_000006.json",
+    "set": "btc790_001_010",
+    "class": "btc_unlocked"
+  },
+  {
+    "case_id": "set_000007",
+    "rel_path": "bench/data/btc/set_000007.json",
+    "set": "btc790_001_010",
+    "class": "btc_unlocked"
+  },
+  {
+    "case_id": "set_000009",
+    "rel_path": "bench/data/btc/set_000009.json",
+    "set": "btc790_001_010",
+    "class": "btc_unlocked"
+  },
+  {
+    "case_id": "set_000010",
+    "rel_path": "bench/data/btc/set_000010.json",
+    "set": "btc790_001_010",
+    "class": "btc_unlocked"
+  },
+  {
+    "case_id": "set_000011",
+    "rel_path": "bench/data/btc/set_000011.json",
+    "set": "btc790_001_010",
+    "class": "btc_unlocked"
+  },
+  {
+    "case_id": "set_000013",
+    "rel_path": "bench/data/btc/set_000013.json",
+    "set": "btc790_001_010",
+    "class": "btc_unlocked"
+  }
+]

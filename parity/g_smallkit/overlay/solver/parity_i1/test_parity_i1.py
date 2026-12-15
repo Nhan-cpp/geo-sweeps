@@ -801,3 +801,172 @@ def test_smallkit_solve_flag_and_pair_adoption(monkeypatch, tmp_path):
     assert ok is True and v["n"] == meta_sk["n"] and aud["margin_ok"] is True
 
 
+def test_metrics_fields_and_t_reach_final_n_c3_branch(monkeypatch, tmp_path):
+    """Metrics capture n_after_c2r1, excess_n1_after_c2r1, next_branch='c3', n_final, t_reach_final_n, timings."""
+    # Piece 20x20 in 110x25 -> k=1 block width ~20, 5 kits need ~104.2 (fits 110), 6 kits need ~125 -> adjust L
+    # Use L=106, W=25, pw=20, ph=20; fake block step=22:
+    # k=1 width=20; 5 blocks with profile pad (~1.05): 5*20 + 4*1.05 = 104.2 <= 106 -> n_after_c2r1 = 5?
+    # Better: directly mock compose_blocks_c2 to control excess cleanly.
+    data = _make_rect_case(L=100, W=25, pw=20.0, ph=20.0)
+    clock = {"t": 1000.0}
+    monkeypatch.setattr(parity_i1.time, "perf_counter", lambda: clock["t"])
+
+    def fake_baseline(_data):
+        clock["t"] += 0.5
+        empty = {"placements": []}
+        _, v, aud = parity.check_with_margin(_data, empty)
+        return empty, v, aud
+
+    def fake_sparrow(doc, folder, seconds, seed, workers=1, compress_only=False, **kwargs):
+        if compress_only:
+            clock["t"] += 10.0
+            # Return valid 4-kit layout within L=100 (4 * 20 + 3 * 1.5 = 84.5 <= 100)
+            placed = [
+                {"item_id": 0, "transformation": {"rotation": 0.0, "translation": [i * 22.0 + parity_i1.I1D_SEP, parity_i1.I1D_SEP]}}
+                for i in range(4)
+            ]
+            return {
+                "name": "kit",
+                "min_item_separation": parity_i1.I1D_SEP,
+                "strip_height": float(data["W"]) + 2.0 * parity_i1.I1D_SEP,
+                "solution": {"strip_width": 86.0 + 2.0 * parity_i1.I1D_SEP, "layout": {"placed_items": placed}},
+            }, {"returncode": 0, "hard_killed": False}
+        clock["t"] += 2.0
+        k = int(doc["items"][0]["demand"])
+        return _fake_block_solution(k, parity.SEP, padded=True, strip_h=float(data["W"])), {"returncode": 0, "hard_killed": False}
+
+    def fake_compose(_data, blocks, variants, target_n=None, fallback_budget=5.0, deadline=None):
+        if target_n is None:
+            clock["t"] += 0.2
+            placed = [{"item_id": 0, "transformation": {"rotation": 0.0, "translation": [i * 22.0, 0.0]}} for i in range(3)]
+            return placed, 64.0, 3, "profile"
+        if target_n == 4:
+            # 1.5% excess over L=100 -> triggers C3 by default
+            placed = [{"item_id": 0, "transformation": {"rotation": 0.0, "translation": [i * 25.0, 0.0]}} for i in range(4)]
+            return placed, 101.5, 4, "profile"
+        return None, math.inf, 0, "none"
+
+    monkeypatch.setattr(parity_i1, "check_sparrow_binary", lambda *a, **k: (True, "ok"))
+    monkeypatch.setattr(parity, "safe_baseline", fake_baseline)
+    monkeypatch.setattr(parity_i1, "run_sparrow_deadline", fake_sparrow)
+    monkeypatch.setattr(parity, "compose_blocks_c2", fake_compose)
+    monkeypatch.setattr(safety, "micro_jitter", lambda d, b, s, deadline=None: (b, {"applied": False}))
+
+    # A: default (no early exit) -> enters C3 and reaches n=4
+    out_a = tmp_path / "a.json"
+    _, meta_a = parity_i1.solve(data, budget=120.0, seed=42, workdir=tmp_path / "wa", output_path=out_a)
+    assert meta_a["n_after_c2r1"] == 3
+    assert math.isclose(meta_a["excess_n1_after_c2r1"], 0.015, rel_tol=1e-9, abs_tol=1e-9)
+    assert meta_a["next_branch"] == "c3"
+    assert meta_a["early_exit_excess"] is None
+    assert meta_a["early_exit_triggered"] is False
+    assert meta_a["n_final"] == 4
+    assert meta_a["n"] == 4
+    assert meta_a["t_reach_final_n"] > meta_a["timings"]["baseline_s"] + meta_a["timings"]["c1_r1_s"]
+    assert meta_a["t_reach_final_n"] <= meta_a["timings"]["total_s"]
+    for key in ("baseline_s", "c1_r1_s", "c2_s", "excess_check_s", "c3_s", "final_s", "total_s"):
+        assert key in meta_a["timings"]
+
+    # B: early_exit_excess=0.02 -> 0.015 <= 0.02 so does NOT early exit; runs C3 and reaches n=4
+    clock["t"] = 2000.0
+    out_b = tmp_path / "b.json"
+    _, meta_b = parity_i1.solve(data, budget=120.0, seed=42, workdir=tmp_path / "wb", output_path=out_b, early_exit_excess=0.02)
+    assert meta_b["n_after_c2r1"] == 3
+    assert meta_b["next_branch"] == "c3"
+    assert meta_b["early_exit_excess"] == 0.02
+    assert meta_b["early_exit_triggered"] is False
+    assert meta_b["n_final"] == 4
+
+    # C: early_exit_excess=0.01 -> 0.015 > 0.01 so DOES early exit; skips C3, stays n=3
+    clock["t"] = 3000.0
+    out_c = tmp_path / "c.json"
+    _, meta_c = parity_i1.solve(data, budget=120.0, seed=42, workdir=tmp_path / "wc", output_path=out_c, early_exit_excess=0.01)
+    assert meta_c["n_after_c2r1"] == 3
+    assert math.isclose(meta_c["excess_n1_after_c2r1"], 0.015, rel_tol=1e-9, abs_tol=1e-9)
+    assert meta_c["next_branch"] == "none"
+    assert meta_c["early_exit_excess"] == 0.01
+    assert meta_c["early_exit_triggered"] is True
+    assert meta_c["c3_ran"] is False
+    assert meta_c["c1_extended"] is False
+    assert meta_c["n_final"] == 3
+    assert meta_c["t_reach_final_n"] < meta_a["t_reach_final_n"]
+    assert out_c.is_file()
+
+
+def test_early_exit_skips_r2_and_cli_outputs_metrics(monkeypatch, tmp_path, capsys):
+    """With excess > 2%, default enters r2; --early-exit-excess 0.02 skips r2; CLI writes metrics.json & stdout JSON."""
+    data = _make_rect_case(L=100, W=25, pw=20.0, ph=20.0)
+    r2_calls = {"count": 0}
+
+    def fake_baseline(_data):
+        empty = {"placements": []}
+        _, v, aud = parity.check_with_margin(_data, empty)
+        return empty, v, aud
+
+    def fake_sparrow(doc, folder, seconds, seed, workers=1, **kwargs):
+        if "c1_r2_" in folder.name:
+            r2_calls["count"] += 1
+        k = int(doc["items"][0]["demand"])
+        return _fake_block_solution(k, parity.SEP, padded=True, strip_h=float(data["W"])), {"returncode": 0, "hard_killed": False}
+
+    def fake_compose(_data, blocks, variants, target_n=None, fallback_budget=5.0, deadline=None):
+        if target_n is None:
+            placed = [{"item_id": 0, "transformation": {"rotation": 0.0, "translation": [i * 22.0, 0.0]}} for i in range(3)]
+            return placed, 64.0, 3, "profile"
+        if target_n == 4:
+            # 3.5% excess over L=100 -> r2 by default, early-exit at X=0.02
+            placed = [{"item_id": 0, "transformation": {"rotation": 0.0, "translation": [i * 26.0, 0.0]}} for i in range(4)]
+            return placed, 103.5, 4, "profile"
+        return None, math.inf, 0, "none"
+
+    monkeypatch.setattr(parity_i1, "check_sparrow_binary", lambda *a, **k: (True, "ok"))
+    monkeypatch.setattr(parity, "safe_baseline", fake_baseline)
+    monkeypatch.setattr(parity_i1, "run_sparrow_deadline", fake_sparrow)
+    monkeypatch.setattr(parity, "compose_blocks_c2", fake_compose)
+    monkeypatch.setattr(safety, "micro_jitter", lambda d, b, s, deadline=None: (b, {"applied": False}))
+
+    # Default -> enters r2
+    _, meta_default = parity_i1.solve(data, budget=120.0, seed=42, workdir=tmp_path / "wdef", output_path=tmp_path / "def.json")
+    assert meta_default["n_after_c2r1"] == 3
+    assert math.isclose(meta_default["excess_n1_after_c2r1"], 0.035, rel_tol=1e-9, abs_tol=1e-9)
+    assert meta_default["next_branch"] == "r2"
+    assert meta_default["c1_extended"] is True
+    assert meta_default["early_exit_triggered"] is False
+    assert r2_calls["count"] > 0
+    assert "c1_r2_s" in meta_default["timings"]
+    assert "c2_r2_s" in meta_default["timings"]
+
+    # CLI with --early-exit-excess 0.02 -> skips r2, writes .metrics.json and prints one JSON line
+    r2_calls["count"] = 0
+    inp_p = tmp_path / "in.json"
+    out_p = tmp_path / "out.json"
+    inp_p.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["parity_i1.py", "--input", str(inp_p), "--output", str(out_p), "--budget", "120", "--seed", "42", "--early-exit-excess", "0.02"],
+    )
+    rc = parity_i1.main()
+    assert rc == 0
+    assert r2_calls["count"] == 0
+
+    stdout_lines = [ln for ln in capsys.readouterr().out.splitlines() if ln.strip()]
+    assert len(stdout_lines) == 1
+    stdout_obj = json.loads(stdout_lines[0])
+    metrics_obj = json.loads(out_p.with_suffix(".metrics.json").read_text(encoding="utf-8"))
+
+    for obj in (stdout_obj, metrics_obj):
+        assert obj["n_after_c2r1"] == 3
+        assert math.isclose(obj["excess_n1_after_c2r1"], 0.035, rel_tol=1e-9, abs_tol=1e-9)
+        assert obj["next_branch"] == "none"
+        assert obj["n_final"] == 3
+        assert isinstance(obj["t_reach_final_n"], float)
+        assert obj["early_exit_excess"] == 0.02
+        assert obj["early_exit_triggered"] is True
+        assert "timings" in obj and "c2_s" in obj["timings"]
+
+    # Invalid negative early_exit_excess raises ValueError
+    with pytest.raises(ValueError):
+        parity_i1.solve(data, budget=30.0, workdir=tmp_path / "wbad", early_exit_excess=-0.01)
+
+

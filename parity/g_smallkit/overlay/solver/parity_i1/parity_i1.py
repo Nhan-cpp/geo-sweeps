@@ -1390,8 +1390,13 @@ def _solve_core(
     use_i1c: bool = True,
     use_i1d: bool = True,
     threads: int | None = None,
+    early_exit_excess: float | None = None,
     output_transform: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
+    if early_exit_excess is not None:
+        early_exit_excess = float(early_exit_excess)
+        if not math.isfinite(early_exit_excess) or early_exit_excess < 0.0:
+            raise ValueError(f"early_exit_excess must be finite and >= 0, got {early_exit_excess!r}")
     start = time.perf_counter()
     internal_budget, hard_deadline, work_deadline, c1_target_end = compute_deadlines(start, budget, use_i1c=use_i1c)
 
@@ -1409,6 +1414,7 @@ def _solve_core(
         "flags": flags,
         "workers": workers,
         "c4_exact_geom": not use_i1d,
+        "early_exit_excess": early_exit_excess,
     }
 
     def write_atomic(cand: dict[str, Any]) -> None:
@@ -1423,17 +1429,20 @@ def _solve_core(
     best_n = int(best_v.get("n", 0))
     src = "baseline"
     write_atomic(best)
-    timings["baseline_s"] = round(time.perf_counter() - t_base0, 3)
+    t_base_end = time.perf_counter()
+    timings["baseline_s"] = round(t_base_end - t_base0, 3)
+    t_reach_final_n = round(t_base_end - start, 3)
     log["baseline"] = {"n": best_n, "valid": bool(best_v.get("valid")), "margin_ok": bool(best_audit.get("margin_ok"))}
 
     def update_incumbent(cand: dict[str, Any], cand_src: str) -> bool:
-        nonlocal best, best_v, best_audit, best_n, src
+        nonlocal best, best_v, best_audit, best_n, src, t_reach_final_n
         ok, v, aud = parity.check_with_margin(data, cand)
         if ok and int(v.get("n", 0)) > best_n:
             best, best_v, best_audit = cand, v, aud
             best_n = int(v["n"])
             src = cand_src
             write_atomic(best)
+            t_reach_final_n = round(time.perf_counter() - start, 3)
             return True
         return False
 
@@ -1453,6 +1462,10 @@ def _solve_core(
     c3_ran = False
     c1_extended = False
     legacy_fallback_ran = False
+    n_after_c2r1: int | None = None
+    excess_n1_after_c2r1: float | None = None
+    next_branch = "none"
+    early_exit_triggered = False
 
     def _invoke_legacy(tag: str) -> None:
         nonlocal legacy_fallback_ran
@@ -1605,6 +1618,7 @@ def _solve_core(
                 run_c2_and_adopt("r1")
             timings["c2_s"] = round(time.perf_counter() - t_c2_0, 3)
             log["c2"] = c2_info
+            n_after_c2r1 = int(best_n)
 
             # B4: check if C2 reached U
             if ub >= 1 and best_n >= ub:
@@ -1616,13 +1630,38 @@ def _solve_core(
             if blocks and best_n + 1 <= ub and not reached_ub:
                 try:
                     rem = work_deadline - time.perf_counter()
+                    t_ex0 = time.perf_counter()
                     p_n1, len_n1, n_n1, _ = parity.compose_blocks_c2(
                         data, blocks, variants, target_n=best_n + 1, fallback_budget=2.0, deadline=work_deadline
                     )
+                    timings["excess_check_s"] = round(time.perf_counter() - t_ex0, 3)
                     can_c3, excess_n1 = parity.should_run_c3(len_n1, float(data["L"]))
+                    excess_n1_after_c2r1 = float(excess_n1) if math.isfinite(excess_n1) else None
                     log["c3_initial_excess"] = round(excess_n1, 6) if math.isfinite(excess_n1) else None
 
-                    if not can_c3 and rem >= 12.0:
+                    if (
+                        early_exit_excess is not None
+                        and math.isfinite(excess_n1)
+                        and excess_n1 > early_exit_excess + 1e-12
+                    ):
+                        early_exit_triggered = True
+                        next_branch = "none"
+                        log["early_exit"] = {
+                            "triggered": True,
+                            "threshold": early_exit_excess,
+                            "excess": float(excess_n1),
+                        }
+                        c3_events.append(
+                            {
+                                "target": best_n + 1,
+                                "ran": False,
+                                "early_exit": True,
+                                "threshold": early_exit_excess,
+                                "excess": round(excess_n1, 6),
+                            }
+                        )
+                    elif not can_c3 and rem >= 12.0:
+                        next_branch = "r2"
                         c1_extended = True
                         t_ext0 = time.perf_counter()
                         ext_deadline = work_deadline - 4.0
@@ -1642,7 +1681,9 @@ def _solve_core(
                         )
                         c1_events.extend(ev2)
                         timings["c1_r2_s"] = round(time.perf_counter() - t_ext0, 3)
+                        t_c2r2_0 = time.perf_counter()
                         run_c2_and_adopt("r2")
+                        timings["c2_r2_s"] = round(time.perf_counter() - t_c2r2_0, 3)
                         c3_events.append(
                             {
                                 "target": best_n + 1,
@@ -1655,6 +1696,7 @@ def _solve_core(
                             reached_ub = True
                             log["reached_ub"] = True
                     elif can_c3 and rem >= C3_MIN_RUN_S:
+                        next_branch = "c3"
                         attempt_idx = 0
                         while best_n + 1 <= ub:
                             rem_now = work_deadline - time.perf_counter()
@@ -1731,6 +1773,8 @@ def _solve_core(
         ok_final, best_v, best_audit = parity.check_with_margin(data, best)
         if not ok_final:
             best, best_v, best_audit = parity.safe_baseline(data)
+            best_n = int(best_v.get("n", 0))
+            t_reach_final_n = round(time.perf_counter() - start, 3)
             src = "baseline_fallback"
         write_atomic(best)
     elif out_p is not None and not out_p.exists():
@@ -1738,6 +1782,7 @@ def _solve_core(
     timings["final_s"] = round(time.perf_counter() - t_fin0, 3)
     elapsed = time.perf_counter() - start
     timings["total_s"] = round(elapsed, 3)
+    n_final = int(best_v.get("n", 0))
 
     meta = dict(
         best_v,
@@ -1751,6 +1796,13 @@ def _solve_core(
         c3_ran=c3_ran,
         c1_extended=c1_extended,
         c4_exact_geom=not use_i1d,
+        n_after_c2r1=n_after_c2r1,
+        excess_n1_after_c2r1=excess_n1_after_c2r1,
+        next_branch=next_branch,
+        n_final=n_final,
+        t_reach_final_n=t_reach_final_n,
+        early_exit_excess=early_exit_excess,
+        early_exit_triggered=early_exit_triggered,
         internal_budget=internal_budget,
         timings=timings,
         jitter=jitter_info,
@@ -1774,7 +1826,12 @@ def solve(
     use_i1c: bool = True,
     use_i1d: bool = True,
     threads: int | None = None,
+    early_exit_excess: float | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
+    if early_exit_excess is not None:
+        early_exit_excess = float(early_exit_excess)
+        if not math.isfinite(early_exit_excess) or early_exit_excess < 0.0:
+            raise ValueError(f"early_exit_excess must be finite and >= 0, got {early_exit_excess!r}")
     start = time.perf_counter()
     out_p = Path(output_path) if output_path is not None else None
     folder = Path(workdir or "work")
@@ -1799,12 +1856,19 @@ def solve(
             c3_ran=False,
             c1_extended=False,
             c4_exact_geom=not use_i1d,
+            n_after_c2r1=None,
+            excess_n1_after_c2r1=None,
+            next_branch="none",
+            n_final=int(v_empty.get("n", 0)),
+            t_reach_final_n=round(elapsed, 3),
+            early_exit_excess=early_exit_excess,
+            early_exit_triggered=False,
             internal_budget=float(budget),
             timings={"total_s": round(elapsed, 3)},
             jitter={"applied": False},
             margin=aud_empty,
             elapsed=elapsed,
-            log={"unplaceable_pieces": bad_ids, "c1_reject_reasons": {}, "sparrow_ok": True},
+            log={"unplaceable_pieces": bad_ids, "c1_reject_reasons": {}, "sparrow_ok": True, "early_exit_excess": early_exit_excess},
         )
         return empty, meta
 
@@ -1825,6 +1889,7 @@ def solve(
             use_i1c=use_i1c,
             use_i1d=use_i1d,
             threads=threads,
+            early_exit_excess=early_exit_excess,
             output_transform=lambda cand: unrotate_output_w_gt_l(cand, orig_L),
         )
         best_orig = unrotate_output_w_gt_l(best_rot, orig_L)
@@ -1833,6 +1898,7 @@ def solve(
             parity.atomic_write_json(out_p, best_orig)
             meta_out = dict(meta_rot)
             meta_out.update(v_orig)
+            meta_out["n_final"] = int(v_orig.get("n", 0))
             meta_out["margin"] = aud_orig
             meta_out["w_gt_l_swapped"] = True
             meta_out.setdefault("log", {})["w_gt_l_swapped"] = True
@@ -1853,6 +1919,7 @@ def solve(
             use_i1c=use_i1c,
             use_i1d=use_i1d,
             threads=threads,
+            early_exit_excess=early_exit_excess,
         )
         meta_fb["w_gt_l_swapped"] = False
         meta_fb.setdefault("log", {})["w_gt_l_swap_failed_original_checker"] = True
@@ -1871,6 +1938,7 @@ def solve(
         use_i1c=use_i1c,
         use_i1d=use_i1d,
         threads=threads,
+        early_exit_excess=early_exit_excess,
     )
 
 
@@ -1908,6 +1976,12 @@ def main() -> int:
         parser.add_argument("--i1b", action=argparse.BooleanOptionalAction, default=True, help="Enable I1b padded block strip height")
         parser.add_argument("--i1c", action=argparse.BooleanOptionalAction, default=True, help="Enable I1c ~105s wall budget")
         parser.add_argument("--i1d", action=argparse.BooleanOptionalAction, default=True, help="Enable I1d V2p-s1005 C3 compression")
+        parser.add_argument(
+            "--early-exit-excess",
+            type=float,
+            default=None,
+            help="Exit after C2 round 1 (skipping r2/C3) if the (n+1)-kit strip excess > X (default: disabled)",
+        )
         args = parser.parse_args()
 
         out = Path(args.output)
@@ -1927,6 +2001,7 @@ def main() -> int:
             use_i1c=args.i1c,
             use_i1d=args.i1d,
             threads=args.threads,
+            early_exit_excess=args.early_exit_excess,
         )
         parity.atomic_write_json(out, best)
         out.with_suffix(".metrics.json").write_text(json.dumps(meta, indent=2, default=str), encoding="utf-8")

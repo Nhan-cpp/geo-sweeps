@@ -178,7 +178,7 @@ def _evaluate_output(
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--suite", required=True, choices=["smallkit4", "thanh20", "btc50"])
+    ap.add_argument("--suite", required=True, choices=["smallkit4", "thanh20", "btc50", "btc10"])
     ap.add_argument("--manifest", required=True, help="JSON list of case descriptors")
     ap.add_argument("--shard", type=int, required=True)
     ap.add_argument("--shards", type=int, required=True)

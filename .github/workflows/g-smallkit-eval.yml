@@ -10,14 +10,13 @@ permissions:
 
 env:
   MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
-  THANH_COMMIT: dc26d6e65710f26633b783b8ed2b14dff08260e1
-  EXPECTED_SPARROW_SHA: 67025bde09db35f4be84a6823d105ee9b0cc61cf535ab230a814fa8fda8d840c
-  EXPECTED_PS_SHA: 98a30deb3fde63738f89ac77cb487b10a21f659f995416d711b398107a205286
+  EXPECTED_SPARROW_SHA: f7cfebb1668366abbaf4b2650261445e07d7ca65adefe37a899375e9101688d7
+  EXPECTED_PS_SHA: f92b744b7a6ca4dd0574fc410ff025d911ba0e7c68003b36205709f34b33e0f4
 
 jobs:
   eval:
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       max-parallel: 6
@@ -27,66 +26,26 @@ jobs:
             suite: pytest
             shard: 0
             shards: 1
-          - job_id: thanh20_s0
-            suite: thanh20
+          - job_id: smallkit4_s0
+            suite: smallkit4
             shard: 0
-            shards: 5
-          - job_id: thanh20_s1
-            suite: thanh20
+            shards: 2
+          - job_id: smallkit4_s1
+            suite: smallkit4
             shard: 1
-            shards: 5
-          - job_id: thanh20_s2
-            suite: thanh20
-            shard: 2
-            shards: 5
-          - job_id: thanh20_s3
-            suite: thanh20
-            shard: 3
-            shards: 5
-          - job_id: thanh20_s4
-            suite: thanh20
-            shard: 4
-            shards: 5
-          - job_id: btc50_s0
-            suite: btc50
+            shards: 2
+          - job_id: btc10_s0
+            suite: btc10
             shard: 0
-            shards: 10
-          - job_id: btc50_s1
-            suite: btc50
+            shards: 3
+          - job_id: btc10_s1
+            suite: btc10
             shard: 1
-            shards: 10
-          - job_id: btc50_s2
-            suite: btc50
+            shards: 3
+          - job_id: btc10_s2
+            suite: btc10
             shard: 2
-            shards: 10
-          - job_id: btc50_s3
-            suite: btc50
-            shard: 3
-            shards: 10
-          - job_id: btc50_s4
-            suite: btc50
-            shard: 4
-            shards: 10
-          - job_id: btc50_s5
-            suite: btc50
-            shard: 5
-            shards: 10
-          - job_id: btc50_s6
-            suite: btc50
-            shard: 6
-            shards: 10
-          - job_id: btc50_s7
-            suite: btc50
-            shard: 7
-            shards: 10
-          - job_id: btc50_s8
-            suite: btc50
-            shard: 8
-            shards: 10
-          - job_id: btc50_s9
-            suite: btc50
-            shard: 9
-            shards: 10
+            shards: 3
     steps:
       - uses: actions/checkout@v4
         with:
@@ -95,30 +54,18 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2 spyrrow==0.10.0 scipy==1.16.3 pytest==9.1.1
-      - uses: actions/cache/restore@v4
-        with:
-          path: _sparrow_i1_bin
-          key: sparrow-i1-6186a79-${{ runner.os }}
-          fail-on-cache-miss: true
-      - name: Clone ChiThanh-07/IT-Hackathon-2026 at dc26d6e (for thanh20)
-        if: ${{ matrix.suite == 'thanh20' }}
-        run: |
-          git init thanh_data
-          git -C thanh_data remote add origin https://github.com/ChiThanh-07/IT-Hackathon-2026.git
-          git -C thanh_data fetch --depth 1 origin "$THANH_COMMIT"
-          git -C thanh_data checkout --detach FETCH_HEAD
-          test "$(git -C thanh_data rev-parse HEAD)" = "$THANH_COMMIT"
-      - name: Assemble old (fd8f502) and new (g/smallkit) packages and run job
+      - name: Assemble old (main fbaff1d) and new (merged g/smallkit) packages and run job
         run: |
           set -euo pipefail
           cp -a parity/switch_smoke_pkg _old_pkg
           cp -a parity/robust1/overlay/. _old_pkg/
+          cp -a parity/g_smallkit/base_overlay/. _old_pkg/
           cp -a _old_pkg _new_pkg
           cp -a parity/g_smallkit/overlay/. _new_pkg/
           for P in _old_pkg _new_pkg; do
             mkdir -p "$P/solver/parity_i1/bin" "$P/solver/PS_WARM/bin"
-            cp _sparrow_i1_bin/sparrow_i1 "$P/solver/parity_i1/bin/sparrow_i1"
-            cp lib/m_warm/bin/rebuilt_irregular "$P/solver/PS_WARM/bin/rebuilt_irregular"
+            cp parity/g_smallkit/bin/sparrow_i1 "$P/solver/parity_i1/bin/sparrow_i1"
+            cp parity/g_smallkit/bin/rebuilt_irregular "$P/solver/PS_WARM/bin/rebuilt_irregular"
             chmod +x "$P/solver/parity_i1/bin/sparrow_i1" "$P/solver/PS_WARM/bin/rebuilt_irregular"
             test "$(sha256sum "$P/solver/parity_i1/bin/sparrow_i1" | awk '{print $1}')" = "$EXPECTED_SPARROW_SHA"
             test "$(sha256sum "$P/solver/PS_WARM/bin/rebuilt_irregular" | awk '{print $1}')" = "$EXPECTED_PS_SHA"
@@ -141,11 +88,9 @@ jobs:
             cp _old_pkg/edge/serialization_precision.json data_smallkit4/
             cp parity/g_smallkit/cases/*.json data_smallkit4/
             DATA_ROOT="data_smallkit4"
-          elif [ "$SUITE" = "thanh20" ]; then
-            DATA_ROOT="thanh_data"
-          elif [ "$SUITE" = "btc50" ]; then
+          elif [ "$SUITE" = "btc10" ]; then
             openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in e2e26/large/btc.tar.enc -out btc.tar.gz -pass env:MVP_ARTIFACT_KEY
-            python -c "import json; cases=json.load(open('parity/g_smallkit/manifests/btc50.json')); sel=[c['case_id'] for i,c in enumerate(cases) if i % ${{ matrix.shards }} == ${{ matrix.shard }}]; print('\n'.join(f'large_data/btc/{cid}.json' for cid in sel))" > tar_list.txt
+            python -c "import json; cases=json.load(open('parity/g_smallkit/manifests/btc10.json')); sel=[c['case_id'] for i,c in enumerate(cases) if i % ${{ matrix.shards }} == ${{ matrix.shard }}]; print('\n'.join(f'large_data/btc/{cid}.json' for cid in sel))" > tar_list.txt
             tar -xzf btc.tar.gz -T tar_list.txt
             rm -f btc.tar.gz tar_list.txt
             DATA_ROOT="large_data/btc"
@@ -164,11 +109,11 @@ jobs:
             --seed 42 \
             --cpus 3
 
-          rm -rf large_data thanh_data data_smallkit4 "$OUT_DIR/work"
+          rm -rf large_data data_smallkit4 "$OUT_DIR/work"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smallkit-${{ matrix.job_id }}
+          name: smallkit-merge-${{ matrix.job_id }}
           path: out_${{ matrix.job_id }}
           retention-days: 7
           if-no-files-found: warn

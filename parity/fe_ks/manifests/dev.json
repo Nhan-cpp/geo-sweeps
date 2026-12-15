@@ -1,0 +1,467 @@
+[
+  {
+    "case_id": "set_000000",
+    "rel_path": "bench/data/btc/set_000000.json",
+    "npk": 12
+  },
+  {
+    "case_id": "set_000006",
+    "rel_path": "bench/data/btc/set_000006.json",
+    "npk": 14
+  },
+  {
+    "case_id": "set_000026",
+    "rel_path": "bench/data/btc/set_000026.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000030",
+    "rel_path": "bench/data/btc/set_000030.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000032",
+    "rel_path": "bench/data/btc/set_000032.json",
+    "npk": 19
+  },
+  {
+    "case_id": "set_000034",
+    "rel_path": "bench/data/btc/set_000034.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000042",
+    "rel_path": "bench/data/btc/set_000042.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000048",
+    "rel_path": "bench/data/btc/set_000048.json",
+    "npk": 19
+  },
+  {
+    "case_id": "set_000062",
+    "rel_path": "bench/data/btc/set_000062.json",
+    "npk": 14
+  },
+  {
+    "case_id": "set_000068",
+    "rel_path": "bench/data/btc/set_000068.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000092",
+    "rel_path": "bench/data/btc/set_000092.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000098",
+    "rel_path": "bench/data/btc/set_000098.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000102",
+    "rel_path": "bench/data/btc/set_000102.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000104",
+    "rel_path": "bench/data/btc/set_000104.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000124",
+    "rel_path": "bench/data/btc/set_000124.json",
+    "npk": 13
+  },
+  {
+    "case_id": "set_000126",
+    "rel_path": "bench/data/btc/set_000126.json",
+    "npk": 19
+  },
+  {
+    "case_id": "set_000384",
+    "rel_path": "bench/data/btc/set_000384.json",
+    "npk": 14
+  },
+  {
+    "case_id": "set_000386",
+    "rel_path": "bench/data/btc/set_000386.json",
+    "npk": 18
+  },
+  {
+    "case_id": "set_000394",
+    "rel_path": "bench/data/btc/set_000394.json",
+    "npk": 18
+  },
+  {
+    "case_id": "set_000398",
+    "rel_path": "bench/data/btc/set_000398.json",
+    "npk": 12
+  },
+  {
+    "case_id": "set_000400",
+    "rel_path": "bench/data/btc/set_000400.json",
+    "npk": 18
+  },
+  {
+    "case_id": "set_000412",
+    "rel_path": "bench/data/btc/set_000412.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000414",
+    "rel_path": "bench/data/btc/set_000414.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000418",
+    "rel_path": "bench/data/btc/set_000418.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000430",
+    "rel_path": "bench/data/btc/set_000430.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000432",
+    "rel_path": "bench/data/btc/set_000432.json",
+    "npk": 11
+  },
+  {
+    "case_id": "set_000442",
+    "rel_path": "bench/data/btc/set_000442.json",
+    "npk": 19
+  },
+  {
+    "case_id": "set_000446",
+    "rel_path": "bench/data/btc/set_000446.json",
+    "npk": 12
+  },
+  {
+    "case_id": "set_000448",
+    "rel_path": "bench/data/btc/set_000448.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000450",
+    "rel_path": "bench/data/btc/set_000450.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000452",
+    "rel_path": "bench/data/btc/set_000452.json",
+    "npk": 11
+  },
+  {
+    "case_id": "set_000454",
+    "rel_path": "bench/data/btc/set_000454.json",
+    "npk": 16
+  },
+  {
+    "case_id": "set_000456",
+    "rel_path": "bench/data/btc/set_000456.json",
+    "npk": 14
+  },
+  {
+    "case_id": "set_000462",
+    "rel_path": "bench/data/btc/set_000462.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000468",
+    "rel_path": "bench/data/btc/set_000468.json",
+    "npk": 14
+  },
+  {
+    "case_id": "set_000474",
+    "rel_path": "bench/data/btc/set_000474.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000478",
+    "rel_path": "bench/data/btc/set_000478.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000484",
+    "rel_path": "bench/data/btc/set_000484.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000518",
+    "rel_path": "bench/data/btc/set_000518.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000520",
+    "rel_path": "bench/data/btc/set_000520.json",
+    "npk": 19
+  },
+  {
+    "case_id": "set_000532",
+    "rel_path": "bench/data/btc/set_000532.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000558",
+    "rel_path": "bench/data/btc/set_000558.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000566",
+    "rel_path": "bench/data/btc/set_000566.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000568",
+    "rel_path": "bench/data/btc/set_000568.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000572",
+    "rel_path": "bench/data/btc/set_000572.json",
+    "npk": 19
+  },
+  {
+    "case_id": "set_000574",
+    "rel_path": "bench/data/btc/set_000574.json",
+    "npk": 19
+  },
+  {
+    "case_id": "set_000576",
+    "rel_path": "bench/data/btc/set_000576.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000582",
+    "rel_path": "bench/data/btc/set_000582.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000586",
+    "rel_path": "bench/data/btc/set_000586.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000592",
+    "rel_path": "bench/data/btc/set_000592.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000596",
+    "rel_path": "bench/data/btc/set_000596.json",
+    "npk": 18
+  },
+  {
+    "case_id": "set_000604",
+    "rel_path": "bench/data/btc/set_000604.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000624",
+    "rel_path": "bench/data/btc/set_000624.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000634",
+    "rel_path": "bench/data/btc/set_000634.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000644",
+    "rel_path": "bench/data/btc/set_000644.json",
+    "npk": 11
+  },
+  {
+    "case_id": "set_000652",
+    "rel_path": "bench/data/btc/set_000652.json",
+    "npk": 16
+  },
+  {
+    "case_id": "set_000674",
+    "rel_path": "bench/data/btc/set_000674.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000676",
+    "rel_path": "bench/data/btc/set_000676.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000678",
+    "rel_path": "bench/data/btc/set_000678.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000682",
+    "rel_path": "bench/data/btc/set_000682.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000692",
+    "rel_path": "bench/data/btc/set_000692.json",
+    "npk": 18
+  },
+  {
+    "case_id": "set_000696",
+    "rel_path": "bench/data/btc/set_000696.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000700",
+    "rel_path": "bench/data/btc/set_000700.json",
+    "npk": 11
+  },
+  {
+    "case_id": "set_000704",
+    "rel_path": "bench/data/btc/set_000704.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000728",
+    "rel_path": "bench/data/btc/set_000728.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000746",
+    "rel_path": "bench/data/btc/set_000746.json",
+    "npk": 16
+  },
+  {
+    "case_id": "set_000764",
+    "rel_path": "bench/data/btc/set_000764.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000782",
+    "rel_path": "bench/data/btc/set_000782.json",
+    "npk": 13
+  },
+  {
+    "case_id": "set_000786",
+    "rel_path": "bench/data/btc/set_000786.json",
+    "npk": 13
+  },
+  {
+    "case_id": "set_000800",
+    "rel_path": "bench/data/btc/set_000800.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000810",
+    "rel_path": "bench/data/btc/set_000810.json",
+    "npk": 19
+  },
+  {
+    "case_id": "set_000816",
+    "rel_path": "bench/data/btc/set_000816.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000826",
+    "rel_path": "bench/data/btc/set_000826.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000830",
+    "rel_path": "bench/data/btc/set_000830.json",
+    "npk": 19
+  },
+  {
+    "case_id": "set_000836",
+    "rel_path": "bench/data/btc/set_000836.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000838",
+    "rel_path": "bench/data/btc/set_000838.json",
+    "npk": 13
+  },
+  {
+    "case_id": "set_000852",
+    "rel_path": "bench/data/btc/set_000852.json",
+    "npk": 20
+  },
+  {
+    "case_id": "set_000856",
+    "rel_path": "bench/data/btc/set_000856.json",
+    "npk": 19
+  },
+  {
+    "case_id": "set_000870",
+    "rel_path": "bench/data/btc/set_000870.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000872",
+    "rel_path": "bench/data/btc/set_000872.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000880",
+    "rel_path": "bench/data/btc/set_000880.json",
+    "npk": 14
+  },
+  {
+    "case_id": "set_000890",
+    "rel_path": "bench/data/btc/set_000890.json",
+    "npk": 13
+  },
+  {
+    "case_id": "set_000892",
+    "rel_path": "bench/data/btc/set_000892.json",
+    "npk": 19
+  },
+  {
+    "case_id": "set_000896",
+    "rel_path": "bench/data/btc/set_000896.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000906",
+    "rel_path": "bench/data/btc/set_000906.json",
+    "npk": 17
+  },
+  {
+    "case_id": "set_000920",
+    "rel_path": "bench/data/btc/set_000920.json",
+    "npk": 19
+  },
+  {
+    "case_id": "set_000930",
+    "rel_path": "bench/data/btc/set_000930.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000938",
+    "rel_path": "bench/data/btc/set_000938.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000944",
+    "rel_path": "bench/data/btc/set_000944.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000956",
+    "rel_path": "bench/data/btc/set_000956.json",
+    "npk": 16
+  },
+  {
+    "case_id": "set_000966",
+    "rel_path": "bench/data/btc/set_000966.json",
+    "npk": 15
+  },
+  {
+    "case_id": "set_000970",
+    "rel_path": "bench/data/btc/set_000970.json",
+    "npk": 19
+  },
+  {
+    "case_id": "set_000986",
+    "rel_path": "bench/data/btc/set_000986.json",
+    "npk": 16
+  }
+]

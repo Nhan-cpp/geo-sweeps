@@ -1,0 +1,131 @@
+name: fe-ks-eval
+
+on:
+  push:
+    branches:
+      - fe-ks-eval
+
+permissions:
+  contents: read
+
+env:
+  MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+  EXPECTED_SPARROW_SHA: f7cfebb1668366abbaf4b2650261445e07d7ca65adefe37a899375e9101688d7
+  EXPECTED_PS_SHA: f92b744b7a6ca4dd0574fc410ff025d911ba0e7c68003b36205709f34b33e0f4
+
+jobs:
+  eval:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - job_id: pytest
+            split: pytest
+            variants: control
+            shard: 0
+            shards: 1
+          - job_id: dev_s0
+            split: dev
+            variants: control,v1,v2
+            shard: 0
+            shards: 9
+          - job_id: dev_s1
+            split: dev
+            variants: control,v1,v2
+            shard: 1
+            shards: 9
+          - job_id: dev_s2
+            split: dev
+            variants: control,v1,v2
+            shard: 2
+            shards: 9
+          - job_id: dev_s3
+            split: dev
+            variants: control,v1,v2
+            shard: 3
+            shards: 9
+          - job_id: dev_s4
+            split: dev
+            variants: control,v1,v2
+            shard: 4
+            shards: 9
+          - job_id: dev_s5
+            split: dev
+            variants: control,v1,v2
+            shard: 5
+            shards: 9
+          - job_id: dev_s6
+            split: dev
+            variants: control,v1,v2
+            shard: 6
+            shards: 9
+          - job_id: dev_s7
+            split: dev
+            variants: control,v1,v2
+            shard: 7
+            shards: 9
+          - job_id: dev_s8
+            split: dev
+            variants: control,v1,v2
+            shard: 8
+            shards: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2 spyrrow==0.10.0 scipy==1.16.3 pytest==9.1.1
+      - name: Assemble package, verify hashes, and run job
+        run: |
+          set -euo pipefail
+          cp -a parity/switch_smoke_pkg _pkg
+          cp -a parity/robust1/overlay/. _pkg/
+          cp -a parity/fe_ks/overlay/. _pkg/
+          mkdir -p _pkg/solver/parity_i1/bin _pkg/solver/PS_WARM/bin
+          cp parity/g_smallkit/bin/sparrow_i1 _pkg/solver/parity_i1/bin/sparrow_i1
+          cp parity/g_smallkit/bin/rebuilt_irregular _pkg/solver/PS_WARM/bin/rebuilt_irregular
+          chmod +x _pkg/solver/parity_i1/bin/sparrow_i1 _pkg/solver/PS_WARM/bin/rebuilt_irregular
+          test "$(sha256sum _pkg/solver/parity_i1/bin/sparrow_i1 | awk '{print $1}')" = "$EXPECTED_SPARROW_SHA"
+          test "$(sha256sum _pkg/solver/PS_WARM/bin/rebuilt_irregular | awk '{print $1}')" = "$EXPECTED_PS_SHA"
+
+          OUT_DIR="out_${{ matrix.job_id }}"
+          mkdir -p "$OUT_DIR"
+
+          SPLIT="${{ matrix.split }}"
+          if [ "$SPLIT" = "pytest" ]; then
+            _pkg/solver/parity_i1/bin/sparrow_i1 --help > /dev/null
+            (cd _pkg && PYTHONPATH="bench:${PYTHONPATH:-}" python -m pytest -v solver/ checker/ | tee "../$OUT_DIR/pytest.log")
+            exit 0
+          fi
+
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in e2e26/large/btc.tar.enc -out btc.tar.gz -pass env:MVP_ARTIFACT_KEY
+          python -c "import json; cases=json.load(open('parity/fe_ks/manifests/${SPLIT}.json')); sel=[c['case_id'] for i,c in enumerate(cases) if i % ${{ matrix.shards }} == ${{ matrix.shard }}]; print('\n'.join(f'large_data/btc/{cid}.json' for cid in sel))" > tar_list.txt
+          tar -xzf btc.tar.gz -T tar_list.txt
+          rm -f btc.tar.gz tar_list.txt
+
+          python -u parity/fe_ks/run_fe_ks.py \
+            --split "$SPLIT" \
+            --manifest "parity/fe_ks/manifests/${SPLIT}.json" \
+            --variants "${{ matrix.variants }}" \
+            --shard "${{ matrix.shard }}" \
+            --shards "${{ matrix.shards }}" \
+            --pkg _pkg \
+            --data-root large_data/btc \
+            --out-dir "$OUT_DIR" \
+            --budget 120 \
+            --seed 42 \
+            --cpus 3
+
+          rm -rf large_data "$OUT_DIR/work"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fe-ks-${{ matrix.job_id }}
+          path: out_${{ matrix.job_id }}
+          retention-days: 7
+          if-no-files-found: warn

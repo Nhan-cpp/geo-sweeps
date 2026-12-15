@@ -1,0 +1,26 @@
+[
+  {
+    "case_id": "serialization_precision",
+    "rel_path": "bench/data/edge/serialization_precision.json",
+    "set": "edge",
+    "class": "serialization_precision"
+  },
+  {
+    "case_id": "smallkit_01_single_lshape",
+    "rel_path": "results/smallkit/cases/smallkit_01_single_lshape.json",
+    "set": "smallkit_gen",
+    "class": "single_type_lshape"
+  },
+  {
+    "case_id": "smallkit_02_two_poly_kit",
+    "rel_path": "results/smallkit/cases/smallkit_02_two_poly_kit.json",
+    "set": "smallkit_gen",
+    "class": "two_type_poly"
+  },
+  {
+    "case_id": "smallkit_03_mixed_circle_poly",
+    "rel_path": "results/smallkit/cases/smallkit_03_mixed_circle_poly.json",
+    "set": "smallkit_gen",
+    "class": "mixed_circle_poly"
+  }
+]

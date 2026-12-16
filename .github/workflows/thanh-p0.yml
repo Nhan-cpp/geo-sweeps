@@ -1,0 +1,140 @@
+name: thanh-p0
+
+on:
+  push:
+    branches: [bench/thanh-p0-1216]
+
+permissions:
+  contents: read
+
+env:
+  THANH_COMMIT: dc26d6e65710f26633b783b8ed2b14dff08260e1
+  OLD_SPARROW_SHA: 67025bde09db35f4be84a6823d105ee9b0cc61cf535ab230a814fa8fda8d840c
+  OLD_PS_SHA: 98a30deb3fde63738f89ac77cb487b10a21f659f995416d711b398107a205286
+  OLD_WARM_SHA: 726dd8c107e929d626ea502a280c108468b7a3d744b87826db3ece4839b1038d
+  NEW_SPARROW_SHA: f7cfebb1668366abbaf4b2650261445e07d7ca65adefe37a899375e9101688d7
+  NEW_PS_SHA: f92b744b7a6ca4dd0574fc410ff025d911ba0e7c68003b36205709f34b33e0f4
+  NEW_WARM_SHA: cbdde1da43b46bec5591a72a09fda885ae1695722fe63c19190b5367861b8f5c
+
+jobs:
+  eval:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        slot: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2 spyrrow==0.10.0 scipy==1.16.3 pytest==9.1.1
+      - uses: actions/cache/restore@v4
+        with:
+          path: _sparrow_i1_bin
+          key: sparrow-i1-6186a79-${{ runner.os }}
+          fail-on-cache-miss: true
+      - name: Assemble A (fd8f502) and B/C (be1ceda), verify all 6 binaries, and run paired slot
+        run: |
+          set -euo pipefail
+          cp -a parity/switch_smoke_pkg _old_pkg
+          cp -a parity/robust1/overlay/. _old_pkg/
+          cp -a _old_pkg _new_pkg
+          cp -a parity/final_reg/new_overlay/. _new_pkg/
+
+          mkdir -p _old_pkg/solver/parity_i1/bin _old_pkg/solver/PS_WARM/bin
+          cp _sparrow_i1_bin/sparrow_i1 _old_pkg/solver/parity_i1/bin/sparrow_i1
+          cp lib/m_warm/bin/rebuilt_irregular _old_pkg/solver/PS_WARM/bin/rebuilt_irregular
+          cp parity/final_reg/old_bin/warm_runner _old_pkg/solver/PS_WARM/bin/warm_runner
+          chmod +x _old_pkg/solver/parity_i1/bin/sparrow_i1 _old_pkg/solver/PS_WARM/bin/rebuilt_irregular _old_pkg/solver/PS_WARM/bin/warm_runner
+          test "$(sha256sum _old_pkg/solver/parity_i1/bin/sparrow_i1 | awk '{print $1}')" = "$OLD_SPARROW_SHA"
+          test "$(sha256sum _old_pkg/solver/PS_WARM/bin/rebuilt_irregular | awk '{print $1}')" = "$OLD_PS_SHA"
+          test "$(sha256sum _old_pkg/solver/PS_WARM/bin/warm_runner | awk '{print $1}')" = "$OLD_WARM_SHA"
+
+          mkdir -p _new_pkg/solver/parity_i1/bin _new_pkg/solver/PS_WARM/bin
+          cp parity/final_reg/new_bin/sparrow_i1 _new_pkg/solver/parity_i1/bin/sparrow_i1
+          cp parity/final_reg/new_bin/rebuilt_irregular _new_pkg/solver/PS_WARM/bin/rebuilt_irregular
+          cp parity/final_reg/new_bin/warm_runner _new_pkg/solver/PS_WARM/bin/warm_runner
+          chmod +x _new_pkg/solver/parity_i1/bin/sparrow_i1 _new_pkg/solver/PS_WARM/bin/rebuilt_irregular _new_pkg/solver/PS_WARM/bin/warm_runner
+          test "$(sha256sum _new_pkg/solver/parity_i1/bin/sparrow_i1 | awk '{print $1}')" = "$NEW_SPARROW_SHA"
+          test "$(sha256sum _new_pkg/solver/PS_WARM/bin/rebuilt_irregular | awk '{print $1}')" = "$NEW_PS_SHA"
+          test "$(sha256sum _new_pkg/solver/PS_WARM/bin/warm_runner | awk '{print $1}')" = "$NEW_WARM_SHA"
+
+          _old_pkg/solver/parity_i1/bin/sparrow_i1 --help > /dev/null
+          _new_pkg/solver/parity_i1/bin/sparrow_i1 --help > /dev/null
+
+          OUT_DIR="out_slot_${{ matrix.slot }}"
+          mkdir -p "$OUT_DIR"
+
+          python - <<'PY'
+          from pathlib import Path
+          import shutil
+          src=Path('parity/final_reg/run_final_reg.py')
+          s=src.read_text()
+          i=s.index('    variants: list')
+          j=s.index('    items =',i)
+          s=s[:i]+'''    assert args.suite == "thanh100" and len(thanh_cases)==100
+              g = Path("_g").resolve()
+              shutil.copytree(new_pkg,g)
+              binary="solver/parity_i1/bin/sparrow_i1"
+              shutil.copy2(old_pkg/binary,g/binary)
+              for pkg in (g,new_pkg):
+                  ctrl=Path(str(pkg)+"_old")
+                  shutil.copytree(pkg,ctrl)
+                  f=ctrl/"solver/parity_i1/parity_i1.py"
+                  t=f.read_text()
+                  marker="if not is_smallkit_instance(ub_i, npk_i):"
+                  assert t.count(marker)==1
+                  f.write_text(t.replace(marker,"if True:"))
+              variants=[("G","be1ceda",g,[]),("M","be1ceda",new_pkg,[])]
+          '''+s[j:]
+          i=s.index('        # Balanced rotation')
+          j=s.index('        for order_pos',i)
+          s=s[:i]+'''        base=variants.copy()
+                  if entry["file"] in ("lnk_0936.json","circle_0087.json"):
+                      base += [(v+"_old",c,Path(str(p)+"_old"),[]) for v,c,p,_ in variants[::-1]]
+                  if idx%2:
+                      base.reverse()
+                  ordered=[(v+str(rep),c,p,e) for rep in (0,1) for v,c,p,e in (base if rep==0 else base[::-1])]
+          '''+s[j:]
+          s=s.replace('            rows.append(row)', '''            metric_file=out_file.with_suffix(".metrics.json")
+                      if metric_file.exists():
+                          log=json.loads(metric_file.read_text()).get("log",{})
+                          row["trace"]={k:log.get(k) for k in ("ks","c1_events","c2","c3","blocks")}
+                      rows.append(row)''')
+          compile(s,str(src),'exec')
+          src.write_text(s)
+          PY
+          SUITE=thanh100
+          ITEMS=$(python -c "print(','.join(map(str,range(${{ matrix.slot }},100,18))))")
+          git init thanh_data
+          git -C thanh_data remote add origin https://github.com/ChiThanh-07/IT-Hackathon-2026.git
+          git -C thanh_data fetch --depth 1 origin "$THANH_COMMIT"
+          git -C thanh_data checkout --detach FETCH_HEAD
+          test "$(git -C thanh_data rev-parse HEAD)" = "$THANH_COMMIT"
+          DATA_DIR="thanh_data"
+          python -u parity/final_reg/run_final_reg.py \
+            --suite "$SUITE" \
+            --items "$ITEMS" \
+            --cases-json parity/thanh100/cases.json \
+            --data-dir "$DATA_DIR" \
+            --old-pkg _old_pkg \
+            --new-pkg _new_pkg \
+            --out-dir "$OUT_DIR" \
+            --repo "${{ github.repository }}" \
+            --slot "${{ matrix.slot }}" \
+            --budget 120 \
+            --seed 42 \
+            --cpus 3
+
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thanh-p0-slot-${{ matrix.slot }}
+          path: out_slot_${{ matrix.slot }}
+          retention-days: 7

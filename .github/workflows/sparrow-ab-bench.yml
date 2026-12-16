@@ -1,0 +1,48 @@
+name: sparrow-ab-bench
+on:
+  push:
+    branches: [codex/sparrow-ab-bench]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  pair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      max-parallel: 6
+      fail-fast: false
+      matrix:
+        case: ["set_000383", "set_000392", "set_000400", "set_000408", "set_000414", "set_000423", "set_000431", "set_000438", "set_000448", "set_000454", "set_000463", "set_000469", "set_000475", "set_000482", "set_000490", "set_000496", "set_000502", "set_000509", "set_000517", "set_000524", "set_000530", "set_000536", "set_000545", "set_000552", "set_000559", "set_000567", "set_000574", "set_000580", "set_000586", "set_000592", "set_000598", "set_000604", "set_000613", "set_000623"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          repository: lenamkhanhh/geo-sweeps
+          github-token: ${{ github.token }}
+          run-id: 49695037542
+          pattern: build-*
+          path: build
+      - env:
+          KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KEY -in bundle.enc | tar xz
+          for f in build/*/native.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KEY -in "$f" | tar xz; done
+      - run: pip install -q -r requirements.lock.txt
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - run: |
+          chmod +x native/G native/M native/P native/MM solver/PS_WARM/bin/*
+          python -u measure.py '${{ matrix.case }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ab-${{ matrix.case }}
+          path: rows.jsonl
+          retention-days: 30

@@ -1,4 +1,4 @@
-name: Full C1 paired check
+name: Default solver E2E
 on:
   push:
     branches: [bench/full-c1-gap-1216]
@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       max-parallel: 20
       matrix:
-        batch: [{"items":"set_000062","id":20,"slot":20},{"items":"set_000064","id":21,"slot":21},{"items":"set_000066","id":22,"slot":22},{"items":"set_000068","id":23,"slot":23},{"items":"set_000070","id":24,"slot":24},{"items":"set_000072","id":25,"slot":25},{"items":"set_000074","id":26,"slot":26},{"items":"set_000078","id":27,"slot":27},{"items":"set_000080","id":28,"slot":28},{"items":"set_000086","id":29,"slot":29},{"items":"set_000092","id":30,"slot":30},{"items":"set_000094","id":31,"slot":31},{"items":"set_000098","id":32,"slot":32},{"items":"set_000102","id":33,"slot":33},{"items":"set_000104","id":34,"slot":34},{"items":"set_000108","id":35,"slot":35},{"items":"set_000112","id":36,"slot":36},{"items":"set_000114","id":37,"slot":37},{"items":"set_000116","id":38,"slot":38},{"items":"set_000124","id":39,"slot":39}]
+        batch: [{items: set_000006, id: 0, slot: 0}]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,22 +29,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2 spyrrow==0.10.0 scipy==1.16.3
+      - run: python -m pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2 spyrrow==0.10.0 scipy==1.16.3 pytest==9.1.1
       - name: Assemble be1ceda + gap_1216 pkg and run batch ${{ matrix.batch.id }}
         run: |
           set -euo pipefail
           cp -a parity/switch_smoke_pkg _pkg
           cp -a parity/robust1/overlay/. _pkg/
           cp -a parity/final_reg/new_overlay/. _pkg/
-          cp -a parity/gap_1216/overlay/. _pkg/
-          python - <<'PY'
-          from pathlib import Path
-          p = Path('_pkg/solver/parity_i1/parity_i1.py')
-          code = p.read_text()
-          a = code.index("                if use_gap_b and (c1_target_end - t_c1_0)")
-          b = code.index("                blocks_by_k, ev1 =", a)
-          p.write_text(code[:a] + "                primary_end = c1_target_end\n                if use_gap_b:\n                    c1_target_end = max(primary_end, min(primary_end + 6.5, work_deadline - 32.0))\n" + code[b:])
-          PY
           mkdir -p _pkg/solver/parity_i1/bin _pkg/solver/PS_WARM/bin
           cp parity/final_reg/new_bin/sparrow_i1 _pkg/solver/parity_i1/bin/sparrow_i1
           cp parity/final_reg/new_bin/rebuilt_irregular _pkg/solver/PS_WARM/bin/rebuilt_irregular
@@ -63,24 +54,31 @@ jobs:
           tar -xzf btc.tar.gz "${TAR_ARGS[@]}"
           rm -f btc.tar.gz
 
+          (cd _pkg && python -m pytest -q solver/ checker/)
+          sed -i 's/"C": \["--early-exit-excess", "0.01"\]/"C": []/' parity/gap_1216/run_gap_1216.py
+          grep -F '"C": []' parity/gap_1216/run_gap_1216.py
           python -u parity/gap_1216/run_gap_1216.py \
-            --stage "full60" \
+            --stage "default_smoke" \
             --items "${{ matrix.batch.items }}" \
-            --variants "C,B" \
+            --variants "C" \
             --seeds "42" \
             --data-dir large_data/btc \
             --pkg _pkg \
-            --out-dir "out_full60_${{ matrix.batch.id }}" \
+            --out-dir "out_default_smoke_${{ matrix.batch.id }}" \
             --repo "${{ github.repository }}" \
             --run-id "${{ github.run_id }}" \
             --slot "${{ matrix.batch.slot }}" \
             --budget 120 \
             --cpus 3
 
-          rm -rf large_data
+          python - <<'PY'
+          import json
+          row = json.loads(open('out_default_smoke_0/rows.jsonl').read())
+          assert row['valid'] and row['checker_valid'] and row['margin_ok'] and row['wall_s'] <= 110
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gap1216-full60-v1-${{ matrix.batch.id }}
-          path: out_full60_${{ matrix.batch.id }}
+          name: gap1216-default_smoke-v1-${{ matrix.batch.id }}
+          path: out_default_smoke_${{ matrix.batch.id }}
           retention-days: 7

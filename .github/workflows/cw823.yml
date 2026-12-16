@@ -1,0 +1,96 @@
+name: Paired C1 mechanisms
+on:
+  push:
+    branches: [bench/cw823-1216]
+permissions:
+  contents: read
+
+env:
+  NEW_SPARROW_SHA: f7cfebb1668366abbaf4b2650261445e07d7ca65adefe37a899375e9101688d7
+  NEW_PS_SHA: f92b744b7a6ca4dd0574fc410ff025d911ba0e7c68003b36205709f34b33e0f4
+  NEW_WARM_SHA: cbdde1da43b46bec5591a72a09fda885ae1695722fe63c19190b5367861b8f5c
+
+jobs:
+  run_bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        batch: [{"id": 0, "slot": 0, "items": "set_000700,set_000025,set_000925,set_000200,set_000775,set_000525", "seed": 42}, {"id": 6, "slot": 0, "items": "set_000650,set_000725,set_000400,set_000950,set_000100,set_000800", "seed": 42}, {"id": 12, "slot": 0, "items": "set_000850,set_000375,set_000825,set_000575,set_000450", "seed": 42}, {"id": 18, "slot": 0, "items": "set_000846,set_000351,set_000795,set_000978,set_000980,set_000734", "seed": 42}, {"id": 24, "slot": 0, "items": "set_000417,set_000222,set_000552,set_000015,set_000389,set_000317", "seed": 42}, {"id": 30, "slot": 0, "items": "set_000782,set_000826,set_000378,set_000677,set_000708,set_000783", "seed": 42}, {"id": 36, "slot": 0, "items": "set_000220,set_000380,set_000049,set_000688,set_000979,set_000748", "seed": 42}, {"id": 42, "slot": 0, "items": "set_000875,set_000146,set_000372,set_000896,set_000379,set_000258", "seed": 42}, {"id": 48, "slot": 0, "items": "set_000162,set_000046,set_000310,set_000492,set_000287,set_000270", "seed": 42}, {"id": 54, "slot": 0, "items": "set_000987,set_000116,set_000915,set_000283,set_000311,set_000135", "seed": 42}, {"id": 60, "slot": 0, "items": "set_000612,set_000621,set_000014,set_000485,set_000327,set_000555", "seed": 42}, {"id": 66, "slot": 0, "items": "set_000267,set_000202,set_000273,set_000553,set_000325,set_000260", "seed": 42}, {"id": 72, "slot": 0, "items": "set_000548,set_000383,set_000390,set_000965,set_000876,set_000163", "seed": 42}, {"id": 78, "slot": 0, "items": "set_000170,set_000680,set_000927,set_000764,set_000100", "seed": 42}, {"id": 84, "slot": 0, "items": "set_000481,set_000005,set_000498,set_000589,set_000897", "seed": 42}, {"id": 90, "slot": 0, "items": "set_000336,set_000291,set_000863,set_000001,set_000684", "seed": 42}, {"id": 96, "slot": 0, "items": "set_000006,set_000998,set_000115,set_000935,set_000400", "seed": 42}, {"id": 102, "slot": 0, "items": "set_000168,set_000376,set_000141,set_000524,set_000940", "seed": 42}, {"id": 108, "slot": 0, "items": "set_000023,set_000851,set_000078,set_000437,set_000869", "seed": 42}, {"id": 114, "slot": 0, "items": "set_000977,set_000081,set_000545,set_000275,set_000329", "seed": 42}, {"id": 120, "slot": 0, "items": "set_000772,set_000067,set_000807,set_000420,set_000547", "seed": 42}, {"id": 126, "slot": 0, "items": "set_000573,set_000479,set_000176,set_000838,set_000587", "seed": 42}, {"id": 132, "slot": 0, "items": "set_000942,set_000898,set_000266,set_000279,set_000542", "seed": 42}, {"id": 138, "slot": 0, "items": "set_000754,set_000615,set_000877,set_000733,set_000478", "seed": 42}, {"id": 144, "slot": 0, "items": "set_000499,set_000611,set_000271,set_000363,set_000089", "seed": 42}, {"id": 150, "slot": 0, "items": "set_000452,set_000535,set_000465,set_000180,set_000341", "seed": 42}, {"id": 156, "slot": 0, "items": "set_000744,set_000500,set_000188,set_000429,set_000184", "seed": 42}, {"id": 162, "slot": 0, "items": "set_000802,set_000586,set_000323,set_000989,set_000568", "seed": 42}, {"id": 168, "slot": 0, "items": "set_000427,set_000009,set_000856,set_000513,set_000092", "seed": 42}, {"id": 174, "slot": 0, "items": "set_000794,set_000579,set_000761,set_000495,set_000549", "seed": 42}, {"id": 180, "slot": 0, "items": "set_000926,set_000262,set_000613,set_000967,set_000937", "seed": 42}, {"id": 186, "slot": 0, "items": "set_000823,set_000034,set_000521,set_000735,set_000238", "seed": 42}, {"id": 192, "slot": 0, "items": "set_000532,set_000155,set_000753,set_000820,set_000382", "seed": 42}, {"id": 198, "slot": 0, "items": "set_000920,set_000011,set_000520,set_000240,set_000519", "seed": 42}, {"id": 204, "slot": 0, "items": "set_000958,set_000669,set_000913,set_000307,set_000217", "seed": 42}, {"id": 210, "slot": 0, "items": "set_000208,set_000079,set_000592,set_000288,set_000338", "seed": 42}, {"id": 216, "slot": 0, "items": "set_000151,set_000616,set_000561,set_000637,set_000848", "seed": 42}, {"id": 222, "slot": 0, "items": "set_000692,set_000471,set_000425,set_000701,set_000422", "seed": 42}, {"id": 228, "slot": 0, "items": "set_000491,set_000717,set_000642,set_000003,set_000742", "seed": 42}, {"id": 234, "slot": 0, "items": "set_000523,set_000546,set_000736,set_000335,set_000914", "seed": 42}, {"id": 240, "slot": 0, "items": "set_000901,set_000331,set_000048,set_000263,set_000061", "seed": 42}, {"id": 246, "slot": 0, "items": "set_000570,set_000743,set_000533,set_000128,set_000191", "seed": 42}, {"id": 252, "slot": 0, "items": "set_000572,set_000445,set_000007,set_000284,set_000133", "seed": 42}, {"id": 258, "slot": 0, "items": "set_000308,set_000102,set_000580,set_000085,set_000740", "seed": 42}, {"id": 264, "slot": 0, "items": "set_000596,set_000819,set_000125,set_000593,set_000657", "seed": 42}, {"id": 270, "slot": 0, "items": "set_000923,set_000469,set_000862,set_000205,set_000299", "seed": 42}, {"id": 276, "slot": 0, "items": "set_000517,set_000949,set_000371,set_000361,set_000144", "seed": 42}, {"id": 282, "slot": 0, "items": "set_000304,set_000993,set_000693,set_000960,set_000997", "seed": 42}, {"id": 288, "slot": 0, "items": "set_000189,set_000139,set_000759,set_000488,set_000509", "seed": 42}, {"id": 294, "slot": 0, "items": "set_000453,set_000868,set_000531,set_000674,set_000713", "seed": 42}, {"id": 300, "slot": 0, "items": "set_000265,set_000790,set_000497,set_000850,set_000624", "seed": 42}, {"id": 306, "slot": 0, "items": "set_000462,set_000634,set_000860,set_000198,set_000911", "seed": 42}, {"id": 312, "slot": 0, "items": "set_000628,set_000359,set_000902,set_000200,set_000598", "seed": 42}, {"id": 318, "slot": 0, "items": "set_000706,set_000181,set_000038,set_000687,set_000185", "seed": 42}, {"id": 324, "slot": 0, "items": "set_000564,set_000700,set_000216,set_000768,set_000972", "seed": 42}, {"id": 330, "slot": 0, "items": "set_000282,set_000718,set_000971,set_000551,set_000703", "seed": 42}, {"id": 336, "slot": 0, "items": "set_000836,set_000466,set_000153,set_000255,set_000426", "seed": 42}, {"id": 342, "slot": 0, "items": "set_000864,set_000600,set_000966,set_000294,set_000442", "seed": 42}, {"id": 348, "slot": 0, "items": "set_000142,set_000720,set_000357,set_000070,set_000799", "seed": 42}, {"id": 354, "slot": 0, "items": "set_000655,set_000944,set_000169,set_000405,set_000594", "seed": 42}, {"id": 360, "slot": 0, "items": "set_000097,set_000138,set_000149,set_000392,set_000936", "seed": 42}, {"id": 366, "slot": 0, "items": "set_000861,set_000812,set_000313,set_000557,set_000574", "seed": 42}, {"id": 372, "slot": 0, "items": "set_000212,set_000104,set_000831,set_000064,set_000644", "seed": 42}, {"id": 378, "slot": 0, "items": "set_000358,set_000893,set_000614,set_000166,set_000649", "seed": 42}, {"id": 384, "slot": 0, "items": "set_000732,set_000164,set_000391,set_000813,set_000147", "seed": 42}, {"id": 390, "slot": 0, "items": "set_000494,set_000672,set_000584,set_000036,set_000686", "seed": 42}, {"id": 396, "slot": 0, "items": "set_000058,set_000475,set_000281,set_000464,set_000360", "seed": 42}, {"id": 402, "slot": 0, "items": "set_000309,set_000214,set_000780,set_000347,set_000765", "seed": 42}, {"id": 408, "slot": 0, "items": "set_000538,set_000261,set_000350,set_000245,set_000871", "seed": 42}, {"id": 414, "slot": 0, "items": "set_000352,set_000774,set_000816,set_000779,set_000254", "seed": 42}, {"id": 420, "slot": 0, "items": "set_000246,set_000581,set_000384,set_000027,set_000196", "seed": 42}, {"id": 426, "slot": 0, "items": "set_000710,set_000576,set_000490,set_000312,set_000501", "seed": 42}, {"id": 432, "slot": 0, "items": "set_000843,set_000409,set_000679,set_000502,set_000328", "seed": 42}, {"id": 438, "slot": 0, "items": "set_000113,set_000448,set_000459,set_000931,set_000474", "seed": 42}, {"id": 444, "slot": 0, "items": "set_000231,set_000948,set_000957,set_000080,set_000411", "seed": 42}, {"id": 450, "slot": 0, "items": "set_000775,set_000289,set_000332,set_000514,set_000930", "seed": 42}, {"id": 456, "slot": 0, "items": "set_000678,set_000681,set_000021,set_000870,set_000950", "seed": 42}, {"id": 462, "slot": 0, "items": "set_000249,set_000107,set_000830,set_000841,set_000373", "seed": 42}, {"id": 468, "slot": 0, "items": "set_000432,set_000769,set_000741,set_000033,set_000558", "seed": 42}, {"id": 474, "slot": 0, "items": "set_000559,set_000000,set_000056,set_000976,set_000094", "seed": 42}]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: lenamkhanhh/geo-sweeps
+          ref: 1969a37c159f25561dfa3f42391b9d51beaa437a
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: trial_bundle
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2 spyrrow==0.10.0 scipy==1.16.3
+      - name: Assemble be1ceda + gap_1216 pkg and run batch ${{ matrix.batch.id }}
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          cp -a parity/switch_smoke_pkg _pkg
+          cp -a parity/robust1/overlay/. _pkg/
+          cp -a parity/final_reg/new_overlay/. _pkg/
+          cp -a parity/gap_1216/overlay/. _pkg/
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('_pkg/solver/parity_i1/parity_i1.py')
+          code = p.read_text()
+          a = code.index("                if use_gap_b and (c1_target_end - t_c1_0)")
+          b = code.index("                blocks_by_k, ev1 =", a)
+          p.write_text(code[:a] + "                primary_end = c1_target_end\n                if use_gap_b:\n                    c1_target_end = max(primary_end, min(primary_end + 6.5, work_deadline - 32.0))\n" + code[b:])
+          PY
+          mkdir -p _pkg/solver/parity_i1/bin _pkg/solver/PS_WARM/bin
+          cp parity/final_reg/new_bin/sparrow_i1 _pkg/solver/parity_i1/bin/sparrow_i1
+          cp parity/final_reg/new_bin/rebuilt_irregular _pkg/solver/PS_WARM/bin/rebuilt_irregular
+          cp parity/final_reg/new_bin/warm_runner _pkg/solver/PS_WARM/bin/warm_runner
+          chmod +x _pkg/solver/parity_i1/bin/sparrow_i1 _pkg/solver/PS_WARM/bin/rebuilt_irregular _pkg/solver/PS_WARM/bin/warm_runner
+          test "$(sha256sum _pkg/solver/parity_i1/bin/sparrow_i1 | awk '{print $1}')" = "$NEW_SPARROW_SHA"
+          test "$(sha256sum _pkg/solver/PS_WARM/bin/rebuilt_irregular | awk '{print $1}')" = "$NEW_PS_SHA"
+          test "$(sha256sum _pkg/solver/PS_WARM/bin/warm_runner | awk '{print $1}')" = "$NEW_WARM_SHA"
+
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in e2e26/large/btc.tar.enc -out btc.tar.gz -pass env:MVP_ARTIFACT_KEY
+          IFS=',' read -ra CIDS <<< "${{ matrix.batch.items }}"
+          TAR_ARGS=()
+          for cid in "${CIDS[@]}"; do
+            TAR_ARGS+=("large_data/btc/${cid}.json")
+          done
+          tar -xzf btc.tar.gz "${TAR_ARGS[@]}"
+          rm -f btc.tar.gz
+
+          echo "607d80f2e90e55d243c32bf4aacd17e48369e9542a44fb3f9a5aad2d8e604abc  trial_bundle/next.enc" | sha256sum -c -
+          mkdir trial
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in trial_bundle/next.enc -pass env:MVP_ARTIFACT_KEY | tar -xz -C trial
+          unset MVP_ARTIFACT_KEY
+          export PYTHONDONTWRITEBYTECODE=1
+          python -u trial/runner.py \
+            --stage "cw823" \
+            --items "${{ matrix.batch.items }}" \
+            --variants "C,W" \
+            --seeds "${{ matrix.batch.seed }}" \
+            --data-dir large_data/btc \
+            --pkg _pkg \
+            --out-dir "out_cw823_${{ matrix.batch.id }}" \
+            --repo "${{ github.repository }}" \
+            --run-id "${{ github.run_id }}" \
+            --slot "${{ matrix.batch.slot }}" \
+            --budget 120 \
+            --cpus 3
+
+          rm -rf large_data
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gap1216-cw823-v1-${{ matrix.batch.id }}
+          path: out_cw823_${{ matrix.batch.id }}/rows.jsonl
+          retention-days: 7

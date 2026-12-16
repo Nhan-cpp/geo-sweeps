@@ -1,0 +1,34 @@
+name: Build candidate
+on:
+  push:
+    branches: [bench/sol3-build-v1]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - env:
+          KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KEY -in bundle.enc | tar xz
+      - run: bash build.sh > compile.log 2>&1
+      - if: always()
+        env:
+          KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          touch compile.log
+          test -f sparrow_D || touch sparrow_D
+          tar cz compile.log sparrow_D | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KEY -out result.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build
+          path: result.enc
+          retention-days: 3

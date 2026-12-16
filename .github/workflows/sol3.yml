@@ -1,0 +1,102 @@
+name: Paired C1 mechanisms
+on:
+  push:
+    branches: [bench/sol3-1217]
+permissions:
+  contents: read
+
+env:
+  NEW_SPARROW_SHA: f7cfebb1668366abbaf4b2650261445e07d7ca65adefe37a899375e9101688d7
+  NEW_PS_SHA: f92b744b7a6ca4dd0574fc410ff025d911ba0e7c68003b36205709f34b33e0f4
+  NEW_WARM_SHA: cbdde1da43b46bec5591a72a09fda885ae1695722fe63c19190b5367861b8f5c
+
+jobs:
+  run_bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        batch: [{"id": 0, "slot": 0, "items": "set_000081", "seed": 42}, {"id": 6, "slot": 2, "items": "set_000123", "seed": 42}, {"id": 12, "slot": 4, "items": "set_000572", "seed": 42}, {"id": 18, "slot": 6, "items": "set_000447", "seed": 42}, {"id": 24, "slot": 8, "items": "set_000583", "seed": 42}, {"id": 30, "slot": 10, "items": "set_000848", "seed": 42}, {"id": 36, "slot": 12, "items": "set_000043", "seed": 42}, {"id": 42, "slot": 14, "items": "set_000354", "seed": 42}, {"id": 48, "slot": 16, "items": "set_000315", "seed": 42}, {"id": 54, "slot": 18, "items": "set_000299", "seed": 42}, {"id": 60, "slot": 20, "items": "set_000147", "seed": 42}, {"id": 66, "slot": 22, "items": "set_000654", "seed": 42}, {"id": 72, "slot": 24, "items": "set_000384", "seed": 42}, {"id": 78, "slot": 26, "items": "set_000484", "seed": 42}, {"id": 84, "slot": 28, "items": "set_000382", "seed": 42}, {"id": 90, "slot": 30, "items": "set_000894", "seed": 42}, {"id": 96, "slot": 32, "items": "set_000812", "seed": 42}, {"id": 102, "slot": 34, "items": "set_000893", "seed": 42}, {"id": 108, "slot": 36, "items": "set_000238", "seed": 42}, {"id": 114, "slot": 38, "items": "set_000577", "seed": 42}, {"id": 120, "slot": 40, "items": "set_000773", "seed": 42}, {"id": 126, "slot": 42, "items": "set_000214", "seed": 42}, {"id": 132, "slot": 44, "items": "set_000087", "seed": 42}, {"id": 138, "slot": 46, "items": "set_000077", "seed": 42}, {"id": 144, "slot": 48, "items": "set_000941", "seed": 42}, {"id": 150, "slot": 50, "items": "set_000219", "seed": 42}, {"id": 156, "slot": 52, "items": "set_000220", "seed": 42}, {"id": 162, "slot": 54, "items": "set_000406", "seed": 42}, {"id": 168, "slot": 56, "items": "set_000133", "seed": 42}, {"id": 174, "slot": 58, "items": "set_000820", "seed": 42}, {"id": 180, "slot": 60, "items": "set_000080", "seed": 42}, {"id": 186, "slot": 62, "items": "set_000027", "seed": 42}, {"id": 192, "slot": 64, "items": "set_000641", "seed": 42}, {"id": 198, "slot": 66, "items": "set_000001", "seed": 42}, {"id": 204, "slot": 68, "items": "set_000651", "seed": 42}, {"id": 210, "slot": 70, "items": "set_000777", "seed": 42}, {"id": 216, "slot": 72, "items": "set_000703", "seed": 42}, {"id": 222, "slot": 74, "items": "set_000271", "seed": 42}, {"id": 228, "slot": 76, "items": "set_000102", "seed": 42}, {"id": 234, "slot": 78, "items": "set_000066", "seed": 42}, {"id": 240, "slot": 80, "items": "set_000947", "seed": 42}, {"id": 246, "slot": 82, "items": "set_000400", "seed": 42}, {"id": 252, "slot": 84, "items": "set_000495", "seed": 42}, {"id": 258, "slot": 86, "items": "set_000048", "seed": 42}, {"id": 264, "slot": 88, "items": "set_000642", "seed": 42}, {"id": 270, "slot": 90, "items": "set_000291", "seed": 42}, {"id": 276, "slot": 92, "items": "set_000413", "seed": 42}, {"id": 282, "slot": 94, "items": "set_000586", "seed": 42}, {"id": 288, "slot": 96, "items": "set_000925", "seed": 42}, {"id": 294, "slot": 98, "items": "set_000172", "seed": 42}, {"id": 300, "slot": 100, "items": "set_000340", "seed": 42}, {"id": 306, "slot": 102, "items": "set_000902", "seed": 42}, {"id": 312, "slot": 104, "items": "set_000662", "seed": 42}, {"id": 318, "slot": 106, "items": "set_000837", "seed": 42}, {"id": 324, "slot": 108, "items": "set_000211", "seed": 42}, {"id": 330, "slot": 110, "items": "set_000817", "seed": 42}, {"id": 336, "slot": 112, "items": "set_000669", "seed": 42}, {"id": 342, "slot": 114, "items": "set_000763", "seed": 42}, {"id": 348, "slot": 116, "items": "set_000923", "seed": 42}, {"id": 354, "slot": 118, "items": "set_000869", "seed": 42}, {"id": 360, "slot": 120, "items": "set_000398", "seed": 42}, {"id": 366, "slot": 122, "items": "set_000470", "seed": 42}, {"id": 372, "slot": 124, "items": "set_000438", "seed": 42}, {"id": 378, "slot": 126, "items": "set_000049", "seed": 42}, {"id": 384, "slot": 128, "items": "set_000645", "seed": 42}, {"id": 390, "slot": 130, "items": "set_000581", "seed": 42}, {"id": 396, "slot": 132, "items": "set_000521", "seed": 42}, {"id": 402, "slot": 134, "items": "set_000575", "seed": 42}, {"id": 408, "slot": 136, "items": "set_000538", "seed": 42}, {"id": 414, "slot": 138, "items": "set_000968", "seed": 42}, {"id": 420, "slot": 140, "items": "set_000034", "seed": 42}, {"id": 426, "slot": 142, "items": "set_000302", "seed": 42}, {"id": 432, "slot": 144, "items": "set_000277", "seed": 42}, {"id": 438, "slot": 146, "items": "set_000863", "seed": 42}, {"id": 444, "slot": 148, "items": "set_000632", "seed": 42}, {"id": 450, "slot": 150, "items": "set_000603", "seed": 42}, {"id": 456, "slot": 152, "items": "set_000129", "seed": 42}, {"id": 462, "slot": 154, "items": "set_000649", "seed": 42}, {"id": 468, "slot": 156, "items": "set_000663", "seed": 42}, {"id": 474, "slot": 158, "items": "set_000709", "seed": 42}]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: lenamkhanhh/geo-sweeps
+          ref: 1969a37c159f25561dfa3f42391b9d51beaa437a
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: trial_bundle
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2 spyrrow==0.10.0 scipy==1.16.3
+      - name: Assemble be1ceda + gap_1216 pkg and run batch ${{ matrix.batch.id }}
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          cp -a parity/switch_smoke_pkg _pkg
+          cp -a parity/robust1/overlay/. _pkg/
+          cp -a parity/final_reg/new_overlay/. _pkg/
+          cp -a parity/gap_1216/overlay/. _pkg/
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('_pkg/solver/parity_i1/parity_i1.py')
+          code = p.read_text()
+          a = code.index("                if use_gap_b and (c1_target_end - t_c1_0)")
+          b = code.index("                blocks_by_k, ev1 =", a)
+          p.write_text(code[:a] + "                primary_end = c1_target_end\n                if use_gap_b:\n                    c1_target_end = max(primary_end, min(primary_end + 6.5, work_deadline - 32.0))\n" + code[b:])
+          PY
+          mkdir -p _pkg/solver/parity_i1/bin _pkg/solver/PS_WARM/bin
+          cp parity/final_reg/new_bin/sparrow_i1 _pkg/solver/parity_i1/bin/sparrow_i1
+          cp parity/final_reg/new_bin/rebuilt_irregular _pkg/solver/PS_WARM/bin/rebuilt_irregular
+          cp parity/final_reg/new_bin/warm_runner _pkg/solver/PS_WARM/bin/warm_runner
+          chmod +x _pkg/solver/parity_i1/bin/sparrow_i1 _pkg/solver/PS_WARM/bin/rebuilt_irregular _pkg/solver/PS_WARM/bin/warm_runner
+          test "$(sha256sum _pkg/solver/parity_i1/bin/sparrow_i1 | awk '{print $1}')" = "$NEW_SPARROW_SHA"
+          test "$(sha256sum _pkg/solver/PS_WARM/bin/rebuilt_irregular | awk '{print $1}')" = "$NEW_PS_SHA"
+          test "$(sha256sum _pkg/solver/PS_WARM/bin/warm_runner | awk '{print $1}')" = "$NEW_WARM_SHA"
+
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in e2e26/large/btc.tar.enc -out btc.tar.gz -pass env:MVP_ARTIFACT_KEY
+          IFS=',' read -ra CIDS <<< "${{ matrix.batch.items }}"
+          TAR_ARGS=()
+          for cid in "${CIDS[@]}"; do
+            TAR_ARGS+=("large_data/btc/${cid}.json")
+          done
+          tar -xzf btc.tar.gz "${TAR_ARGS[@]}"
+          rm -f btc.tar.gz
+
+          echo "d7ac2b6ee7b0a67977052ba9ea04318a682f076d88d7bda39669a11b73caa5a4  trial_bundle/next.enc" | sha256sum -c -
+          mkdir trial
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in trial_bundle/next.enc -pass env:MVP_ARTIFACT_KEY | tar -xz -C trial
+          unset MVP_ARTIFACT_KEY
+          cp trial/sparrow_D _pkg/solver/parity_i1/bin/sparrow_D
+          chmod +x _pkg/solver/parity_i1/bin/sparrow_D
+          for k in A B D; do
+            if test -f trial/$k.rs; then rustc --edition=2021 -O --crate-type=cdylib trial/$k.rs -o _pkg/solver/parity_i1/lib$k.so; fi
+            if test -f trial/sol3_$k.py; then cp trial/sol3_$k.py _pkg/solver/parity_i1/; fi
+          done
+          export PYTHONDONTWRITEBYTECODE=1
+          python -u trial/runner.py \
+            --stage "sol3" \
+            --items "${{ matrix.batch.items }}" \
+            --variants "W,A,B,D" \
+            --seeds "${{ matrix.batch.seed }}" \
+            --data-dir large_data/btc \
+            --pkg _pkg \
+            --out-dir "out_sol3_${{ matrix.batch.id }}" \
+            --repo "${{ github.repository }}" \
+            --run-id "${{ github.run_id }}" \
+            --slot "${{ matrix.batch.slot }}" \
+            --budget 120 \
+            --cpus 3
+
+          rm -rf large_data
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gap1216-sol3-v1-${{ matrix.batch.id }}
+          path: out_sol3_${{ matrix.batch.id }}/rows.jsonl
+          retention-days: 7

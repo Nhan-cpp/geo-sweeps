@@ -1,0 +1,155 @@
+name: pace-c1
+
+on:
+  push:
+    branches: [bench/pace-c1-223]
+
+permissions:
+  contents: read
+
+env:
+  THANH_COMMIT: dc26d6e65710f26633b783b8ed2b14dff08260e1
+  OLD_SPARROW_SHA: 67025bde09db35f4be84a6823d105ee9b0cc61cf535ab230a814fa8fda8d840c
+  OLD_PS_SHA: 98a30deb3fde63738f89ac77cb487b10a21f659f995416d711b398107a205286
+  OLD_WARM_SHA: 726dd8c107e929d626ea502a280c108468b7a3d744b87826db3ece4839b1038d
+  NEW_SPARROW_SHA: f7cfebb1668366abbaf4b2650261445e07d7ca65adefe37a899375e9101688d7
+  NEW_PS_SHA: f92b744b7a6ca4dd0574fc410ff025d911ba0e7c68003b36205709f34b33e0f4
+  NEW_WARM_SHA: cbdde1da43b46bec5591a72a09fda885ae1695722fe63c19190b5367861b8f5c
+
+jobs:
+  eval:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        slot: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2 spyrrow==0.10.0 scipy==1.16.3 pytest==9.1.1
+      - uses: actions/cache/restore@v4
+        with:
+          path: _sparrow_i1_bin
+          key: sparrow-i1-6186a79-${{ runner.os }}
+          fail-on-cache-miss: true
+      - name: Compare baseline, early exit and extended C1
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          cp -a parity/switch_smoke_pkg _old_pkg
+          cp -a parity/robust1/overlay/. _old_pkg/
+          cp -a _old_pkg _new_pkg
+          cp -a parity/final_reg/new_overlay/. _new_pkg/
+
+          mkdir -p _old_pkg/solver/parity_i1/bin _old_pkg/solver/PS_WARM/bin
+          cp _sparrow_i1_bin/sparrow_i1 _old_pkg/solver/parity_i1/bin/sparrow_i1
+          cp lib/m_warm/bin/rebuilt_irregular _old_pkg/solver/PS_WARM/bin/rebuilt_irregular
+          cp parity/final_reg/old_bin/warm_runner _old_pkg/solver/PS_WARM/bin/warm_runner
+          chmod +x _old_pkg/solver/parity_i1/bin/sparrow_i1 _old_pkg/solver/PS_WARM/bin/rebuilt_irregular _old_pkg/solver/PS_WARM/bin/warm_runner
+          test "$(sha256sum _old_pkg/solver/parity_i1/bin/sparrow_i1 | awk '{print $1}')" = "$OLD_SPARROW_SHA"
+          test "$(sha256sum _old_pkg/solver/PS_WARM/bin/rebuilt_irregular | awk '{print $1}')" = "$OLD_PS_SHA"
+          test "$(sha256sum _old_pkg/solver/PS_WARM/bin/warm_runner | awk '{print $1}')" = "$OLD_WARM_SHA"
+
+          mkdir -p _new_pkg/solver/parity_i1/bin _new_pkg/solver/PS_WARM/bin
+          cp parity/final_reg/new_bin/sparrow_i1 _new_pkg/solver/parity_i1/bin/sparrow_i1
+          cp parity/final_reg/new_bin/rebuilt_irregular _new_pkg/solver/PS_WARM/bin/rebuilt_irregular
+          cp parity/final_reg/new_bin/warm_runner _new_pkg/solver/PS_WARM/bin/warm_runner
+          chmod +x _new_pkg/solver/parity_i1/bin/sparrow_i1 _new_pkg/solver/PS_WARM/bin/rebuilt_irregular _new_pkg/solver/PS_WARM/bin/warm_runner
+          test "$(sha256sum _new_pkg/solver/parity_i1/bin/sparrow_i1 | awk '{print $1}')" = "$NEW_SPARROW_SHA"
+          test "$(sha256sum _new_pkg/solver/PS_WARM/bin/rebuilt_irregular | awk '{print $1}')" = "$NEW_PS_SHA"
+          test "$(sha256sum _new_pkg/solver/PS_WARM/bin/warm_runner | awk '{print $1}')" = "$NEW_WARM_SHA"
+
+          _old_pkg/solver/parity_i1/bin/sparrow_i1 --help > /dev/null
+          _new_pkg/solver/parity_i1/bin/sparrow_i1 --help > /dev/null
+
+          OUT_DIR="out_slot_${{ matrix.slot }}"
+          mkdir -p "$OUT_DIR"
+
+          python - <<'PY'
+          from pathlib import Path
+          import shutil
+          base = Path('_new_pkg')
+          for name in ('C', 'D'):
+              pkg = Path('_'+name)
+              shutil.copytree(base,pkg)
+              path = pkg/'solver/parity_i1/parity_i1.py'
+              s = path.read_text()
+              def edit(old,new):
+                  global s
+                  assert s.count(old)==1,old
+                  s=s.replace(old,new)
+              edit('def _run_c3_attempt_i1(',"def replay_pace(logfile, initial, limit, pad, duration, offset, budget):\n    \"\"\"Replay completed one-second bins. A success in [s,s+1) is known at s+1.\"\"\"\n    import re\n    best = initial - pad\n    history = [best]\n    updates = {}\n    result = dict(pace_shadow_trigger_s=None, surplus_at_trigger=None,\n                  pace6_at_trigger=None, pace_log_ok=False, pace_successes=0)\n    try:\n        lines = logfile.read_text(encoding=\"utf-8\", errors=\"replace\").splitlines()\n    except OSError:\n        return result\n    for line in lines:\n        if \"[CMPR]\" not in line:\n            continue\n        result[\"pace_log_ok\"] = True\n        if \"[CMPR] success at\" not in line:\n            continue\n        m = re.search(r\"\\[(\\d+):(\\d+):(\\d+)\\].*\\[CMPR\\] success at .*?\\(([\\d.]+)\\s*\\|\", line)\n        if not m:\n            result[\"pace_log_ok\"] = False\n            return result\n        h, minute, second = map(int, m.groups()[:3])\n        tick = h*3600 + minute*60 + second + 1\n        updates[tick] = min(updates.get(tick, best), float(m[4])-pad)\n        result[\"pace_successes\"] += 1\n    if not result[\"pace_log_ok\"]:\n        return result\n    for tick in range(1, int(min(duration, budget))+1):\n        best = min(best, updates.get(tick, best))\n        history.append(best)\n        if tick < 6:\n            continue\n        surplus = best-limit\n        pace = (history[tick-6]-best)/6\n        if surplus > (budget-tick+3)*max(3,2*pace):\n            result.update(pace_shadow_trigger_s=round(offset+tick,3),\n                          surplus_at_trigger=round(surplus,4), pace6_at_trigger=round(pace,5))\n            break\n    return result\n\n"+'def _run_c3_attempt_i1(')
+              edit('        padded_doc = pad_doc_warm(sdoc, sep=I1D_SEP)','        padded_doc = pad_doc_warm(sdoc, sep=I1D_SEP)\n        pace_start = time.perf_counter()')
+              edit('        event["min_item_separation"] = I1D_SEP','''        event["min_item_separation"] = I1D_SEP
+                  event.update(replay_pace(folder/"process.log", float(padded_doc["solution"]["strip_width"]),
+                      L, 2*I1D_SEP, time.perf_counter()-pace_start, pace_start, deadline-pace_start))''')
+              edit('                            c3_events.append(ev)\n                            if ev.get("ran"):', '''                            if ev.get("pace_shadow_trigger_s") is not None:
+                                          ev["pace_shadow_trigger_s"] = round(ev["pace_shadow_trigger_s"]-start,3)
+                                      c3_events.append(ev)
+                                      if ev.get("ran"):''')
+              edit('        n_final=n_final,','''        n_final=n_final,
+                  **{key: next((ev[key] for ev in c3_events if ev.get(key) is not None),None)
+                     for key in ("pace_shadow_trigger_s","surplus_at_trigger","pace6_at_trigger")},''')
+              if name=='D':
+                  edit('    c3_reserve = C3_MIN_SECONDS','    if use_i1c and b >= 120:\n        return internal_budget, hard_deadline, work_deadline, min(start+72.0, work_deadline-31.0)\n    c3_reserve = C3_MIN_SECONDS')
+              compile(s,str(path),'exec')
+              path.write_text(s)
+          src=Path("parity/final_reg/run_final_reg.py")
+          s=src.read_text()
+          i=s.index("    variants: list")
+          j=s.index("    items =",i)
+          s=s[:i]+'''    assert args.suite=="btc790"
+              opt=["--early-exit-excess","0.01"]
+              variants=[("A","be1ceda",new_pkg,[]),("C","be1ceda",Path("_C").resolve(),opt),("D","be1ceda",Path("_D").resolve(),opt)]
+          '''+s[j:]
+          edit('rot = pos % 3','rot = (pos + int(args.slot)) % 3')
+          edit('            rows.append(row)','''            events = []
+                      metric = out_file.with_suffix(".metrics.json")
+                      if metric.exists():
+                          events = json.loads(metric.read_text()).get("log",{}).get("c3",[])
+                      row["pace_events"] = [{k:e.get(k) for k in ("target","pace_shadow_trigger_s","pace_log_ok","pace_successes","surplus_at_trigger","pace6_at_trigger")} for e in events if "pace_log_ok" in e]
+                      print("PACE_ROW",json.dumps({k:row[k] for k in ("case_id","variant","n","valid","wall_s","early_exit_triggered","source","n_after_c2r1","excess_n1_after_c2r1","next_branch","c3_ran","pace_events","sparrow_ok")}),flush=True)
+                      rows.append(row)''')
+          compile(s,str(src),'exec')
+          src.write_text(s)
+          PY
+          SUITE=btc790
+          export OWNER="${{ github.repository_owner }}"
+          ITEMS=$(python -c "import os; owners='lenamkhanhh kengieth lenamkhanh070820072-cloud thegayaic-cpu user07080403-lab wibulord2k7'.split(); start=20*owners.index(os.environ['OWNER'].lower())+${{ matrix.slot }}; print(','.join('set_000000 set_000006 set_000010 set_000014 set_000018 set_000020 set_000024 set_000026 set_000030 set_000032 set_000034 set_000036 set_000038 set_000042 set_000044 set_000046 set_000048 set_000050 set_000052 set_000056 set_000058 set_000060 set_000062 set_000064 set_000066 set_000068 set_000070 set_000072 set_000074 set_000078 set_000080 set_000086 set_000092 set_000094 set_000098 set_000100 set_000102 set_000104 set_000108 set_000112 set_000114 set_000116 set_000124 set_000126 set_000128 set_000132 set_000384 set_000386 set_000390 set_000392 set_000394 set_000398 set_000400 set_000406 set_000408 set_000410 set_000412 set_000414 set_000418 set_000420 set_000422 set_000426 set_000430 set_000432 set_000434 set_000436 set_000438 set_000442 set_000444 set_000446 set_000448 set_000450 set_000452 set_000454 set_000456 set_000458 set_000462 set_000464 set_000466 set_000468 set_000470 set_000472 set_000474 set_000478 set_000480 set_000482 set_000484 set_000488 set_000490 set_000492 set_000494 set_000496 set_000498 set_000500 set_000502 set_000504 set_000506 set_000508 set_000514 set_000516 set_000518 set_000520 set_000524 set_000526 set_000528 set_000530 set_000532 set_000534 set_000536 set_000538 set_000540 set_000542 set_000546 set_000548 set_000552 set_000556 set_000558 set_000564 set_000566 set_000568 set_000570 set_000572 set_000574 set_000576 set_000578 set_000580 set_000582 set_000584 set_000586 set_000588 set_000590 set_000592 set_000594 set_000596 set_000598 set_000600 set_000602 set_000604 set_000606 set_000608 set_000612 set_000614 set_000616 set_000624 set_000628 set_000632 set_000634 set_000638 set_000640 set_000642 set_000644 set_000648 set_000650 set_000652 set_000654 set_000656 set_000662 set_000664 set_000666 set_000670 set_000672 set_000674 set_000676 set_000678 set_000680 set_000682 set_000684 set_000686 set_000688 set_000690 set_000692 set_000694 set_000696 set_000698 set_000700 set_000702 set_000704 set_000706 set_000708 set_000710 set_000712 set_000718 set_000720 set_000726 set_000728 set_000732 set_000734 set_000736 set_000740 set_000742 set_000744 set_000746 set_000748 set_000750 set_000754 set_000764 set_000768 set_000770 set_000772 set_000774 set_000025 set_000075 set_000125 set_000200 set_000225 set_000250 set_000275 set_000325 set_000350 set_000375 set_000425 set_000475 set_000525 set_000575 set_000675 set_000725 set_000775 set_000800 set_000825 set_000850 set_000875 set_000925 set_000950'.split()[start::120]))")
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in e2e26/large/btc.tar.enc -out btc.tar.gz -pass env:MVP_ARTIFACT_KEY
+          IFS=',' read -ra CIDS <<< "$ITEMS"
+          TAR_ARGS=()
+          for cid in "${CIDS[@]}"; do
+            TAR_ARGS+=("large_data/btc/${cid}.json")
+          done
+          tar -xzf btc.tar.gz "${TAR_ARGS[@]}"
+          rm -f btc.tar.gz
+          DATA_DIR="large_data/btc"
+          python -u parity/final_reg/run_final_reg.py \
+            --suite "$SUITE" \
+            --items "$ITEMS" \
+            --cases-json parity/thanh100/cases.json \
+            --data-dir "$DATA_DIR" \
+            --old-pkg _old_pkg \
+            --new-pkg _new_pkg \
+            --out-dir "$OUT_DIR" \
+            --repo "${{ github.repository }}" \
+            --slot "${{ matrix.slot }}" \
+            --budget 120 \
+            --seed 42 \
+            --cpus 3
+
+          rm -rf large_data thanh_data
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pace-c1-slot-${{ matrix.slot }}
+          path: out_slot_${{ matrix.slot }}
+          retention-days: 7

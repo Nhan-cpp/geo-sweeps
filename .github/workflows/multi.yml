@@ -1,0 +1,51 @@
+name: Multi17 min31v1
+on:
+  push:
+    branches: [bench/multi17-min31v1]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 42
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        batch: ["p00", "p06", "p12", "p18", "p24", "p30"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2 spyrrow==0.10.0 scipy==1.16.3 threadpoolctl==3.6.0 
+      - name: Unpack
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          echo "8203af719e40daa3e24eb1acf14b13ee541feee1bf4de18700059ef8d92fe618  pack.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in pack.enc -pass env:MVP_ARTIFACT_KEY | tar xz
+      - name: Process
+        run: |
+          set -euo pipefail
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+          mkdir out
+          git clone -q --no-checkout --filter=blob:none https://github.com/minhkoytech/it-hackathon-2026-nesting.git minh
+          git -C minh checkout -q --detach 6a6ccc1051ae70f59e43575bcc24ae332a454ff3
+          test "$(git -C minh rev-parse HEAD)" = 6a6ccc1051ae70f59e43575bcc24ae332a454ff3
+          if grep -qw avx2 /proc/cpuinfo; then bash minh/scripts/build_sparrow.sh --simd >out/build.log 2>&1; else bash minh/scripts/build_sparrow.sh >out/build.log 2>&1; fi
+          python -B -u pair.py ${{ matrix.batch }} >out/run.log 2>&1
+      - name: Seal
+        if: always()
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: tar czf - out | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MVP_ARTIFACT_KEY -out result.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-${{ matrix.batch }}
+          path: result.enc
+          retention-days: 7

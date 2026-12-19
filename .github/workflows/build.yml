@@ -1,0 +1,61 @@
+name: Engine build
+on:
+  push:
+    branches: [bench/rust3-build-stab01]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: ["R"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          rustup target add x86_64-unknown-linux-musl
+          sudo apt-get update -qq
+          sudo apt-get install -y musl-tools
+          git clone -q https://github.com/JeroenGar/sparrow sp
+          git -C sp checkout -q 6186a79ecc33ba74a4b559b74eb68910c830e073
+      - name: Prepare
+        env:
+          KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          echo "caf29b0160e552b95d5baa04970acadd603b5b88271fe1e9031224ac5e967c5e  src.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KEY -in src.enc | tar xz
+          unset KEY
+          cp base/Cargo.lock sp/
+          git -C sp apply ../base/combined.patch
+          python3 base/tune_patch.py sp
+          python3 base/parity_c4_patch.py sp
+          cp -a patch/${{ matrix.arm }}/. sp/
+      - name: Compile
+        run: |
+          mkdir out
+          rustc --version > out/version.txt
+          rc=0
+          cargo build --manifest-path sp/Cargo.toml --locked --release --bin sparrow --features=only_final_svg --target x86_64-unknown-linux-musl > out/compile.log 2>&1 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            cp sp/target/x86_64-unknown-linux-musl/release/sparrow out/engine
+            ! readelf -d out/engine | grep NEEDED
+            timeout 8 ./out/engine --help > out/help.txt
+            sha256sum out/engine > out/hash.txt
+          fi
+          echo "$rc" > rc
+      - name: Seal
+        env:
+          KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: tar czf - out/* | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KEY -out build.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-${{ matrix.arm }}
+          path: build.enc
+          retention-days: 2
+      - run: test "$(cat rc)" = 0
+

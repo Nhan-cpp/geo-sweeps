@@ -1,0 +1,48 @@
+name: Multi17 phase0-full-v1
+on:
+  push:
+    branches: [codex/phase0-full-v1]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        batch: ["p00_hybrid", "p01_coarse_to_fine", "p02_periodic", "p03_continuous_tile", "p04_columns", "p06_continuous_tile", "p07_columns", "p08_hybrid", "p09_coarse_to_fine", "p10_periodic", "p12_coarse_to_fine", "p13_periodic", "p14_continuous_tile", "p15_columns", "p16_hybrid", "p18_columns", "p19_hybrid", "p20_coarse_to_fine", "p21_periodic", "p22_continuous_tile", "p24_periodic"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2 spyrrow==0.10.0 scipy==1.16.3 threadpoolctl==3.6.0 
+      - name: Unpack
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          echo "6e0d03b61e89de83a567e5a4d5328c2e1005553d2a26b8a2190d0d39f6e2d490  pack.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in pack.enc -pass env:MVP_ARTIFACT_KEY | tar xz
+      - name: Process
+        run: |
+          set -euo pipefail
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+          mkdir out
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          python -m pip install --no-deps --target patched *.whl && python -u worker.py ${{ matrix.batch }}
+      - name: Seal
+        if: always()
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: tar czf - out | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MVP_ARTIFACT_KEY -out result.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-${{ matrix.batch }}
+          path: result.enc
+          retention-days: 7

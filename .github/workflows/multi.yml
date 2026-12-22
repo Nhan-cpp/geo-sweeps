@@ -1,0 +1,55 @@
+name: Orchestrator oracle88-full-v1
+on:
+  push:
+    branches: ["codex/oracle88-full-v1"]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        batch: ["c00_set_000406_coarse_absorb", "c01_set_000476_direct_aligned_cont", "c03_set_000550_coarse_absorb", "c04_set_000751_direct_aligned_cont", "c06_set_000883_coarse_absorb", "c07_set_000139_direct_aligned_cont", "c09_set_000534_coarse_absorb", "c10_set_000451_direct_aligned_cont", "c12_set_000276_coarse_absorb", "c13_set_000006_direct_aligned_cont", "c15_set_000013_coarse_absorb", "c16_set_000705_direct_aligned_cont", "c18_set_000087_coarse_absorb", "c19_set_000134_direct_aligned_cont", "c21_set_000352_coarse_absorb", "c22_set_000632_direct_aligned_cont", "c24_set_000510_coarse_absorb"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: python -m pip install -q numpy==2.3.5 shapely==2.1.2
+      - name: Unpack
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          echo "dc71a11e931116d33c60f0a7a8737b4a5d8ab4abd6130185a21ba23ae28ff51b  pack.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in pack.enc -pass env:MVP_ARTIFACT_KEY | tar xz
+      - name: Process
+        run: |
+          set -euo pipefail
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+          export GHA_ORCH_CPUS=4
+          export GHA_ORCH_SOLVER_BUDGET_S=600
+          export GHA_ORCH_RUNS_PER_JOB=1
+          mkdir -p out
+          test "${GITHUB_RUN_ATTEMPT:-1}" = "1"
+          python -u oracle_worker.py ${{ matrix.batch }}
+      - name: Seal
+        if: always()
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          tar czf - out | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MVP_ARTIFACT_KEY -out result.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-${{ matrix.batch }}
+          path: result.enc
+          retention-days: 7

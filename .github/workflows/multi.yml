@@ -1,0 +1,56 @@
+name: Orchestrator bolt-z-bigjump34-v2
+on:
+  push:
+    branches: ["codex/bolt-z-bigjump34-v2"]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        batch: ["bj3a_fixed6000__set_000264_42", "bj3a_fixed6000__set_000588_42", "bj3a_fixed6000__set_000771_42", "bj3b_fixed6000_early__set_000151_42", "bj3b_fixed6000_early__set_000347_42", "bj3b_fixed6000_early__set_000633_42", "bj3b_fixed6000_early__set_000836_42", "bj4a_p2_safe__set_000155_42", "bj4a_p2_safe__set_000384_42", "bj4a_p2_safe__set_000650_42", "bj4a_p2_safe__set_000879_42", "bj4b_p2_fixed6000__set_000174_42", "bj4b_p2_fixed6000__set_000465_42", "bj4b_p2_fixed6000__set_000673_42", "bj4b_p2_fixed6000__set_000974_42", "bj5_p1_fixed6000__set_000264_42", "bj5_p1_fixed6000__set_000588_42", "bj5_p1_fixed6000__set_000771_42"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: python -m pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2 spyrrow==0.10.0 scipy==1.16.3 threadpoolctl==3.6.0
+      - name: Unpack
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          echo "31aeaff24e10cb02405bea5c1e9654300734b62dc19c72b2a82d9e8434b65ba0  pack.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in pack.enc -pass env:MVP_ARTIFACT_KEY | tar xz
+      - name: Process
+        run: |
+          set -euo pipefail
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+          export GHA_ORCH_CPUS=3
+          export GHA_ORCH_SOLVER_BUDGET_S=300
+          export GHA_ORCH_RUNS_PER_JOB=2
+          export BOLT_ORIENTATION_MODE=Z
+          mkdir -p out
+          test "${GITHUB_RUN_ATTEMPT:-1}" = "1"
+          tr -d '\r' < build_spyrrow_bigjump.sh > _build_bj.sh && bash _build_bj.sh > out/build.log 2>&1 && ln -sfn patched_bigjump patched && PYTHONPATH=patched python -c "import spyrrow; assert hasattr(spyrrow, 'set_tuning')" && python -B -u sweep_pair_runner.py plan.json ${{ matrix.batch }} out > out/process.log 2>&1
+      - name: Seal
+        if: always()
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          tar czf - out | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MVP_ARTIFACT_KEY -out result.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-${{ matrix.batch }}
+          path: result.enc
+          retention-days: 7

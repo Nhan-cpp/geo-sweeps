@@ -1,0 +1,25 @@
+name: Account runner smoke
+on:
+  push:
+    branches: [codex/account-smoke-20261223]
+    paths: [.github/workflows/account-runner-smoke.yml]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify runner and Python
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, platform, hashlib
+          cores = sorted(os.sched_getaffinity(0))
+          assert len(cores) >= 3, cores
+          os.sched_setaffinity(0, cores[:3])
+          assert len(os.sched_getaffinity(0)) == 3
+          result = hashlib.sha256(b'geo-sweeps-account-smoke').hexdigest()
+          print(json.dumps({'python': platform.python_version(), 'platform': platform.platform(), 'available_cpus': len(cores), 'assigned_cpus': sorted(os.sched_getaffinity(0)), 'checksum': result}))
+          print('ACCOUNT_SMOKE_OK')
+          PY

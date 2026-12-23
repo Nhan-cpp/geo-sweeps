@@ -1,0 +1,56 @@
+name: Orchestrator bolt-z-wallpaper-confirm5
+on:
+  push:
+    branches: ["codex/bolt-z-wallpaper-confirm5"]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        batch: ["wp2_router_optcut_explpin__set_000151_271828", "wp2_router_optcut_explpin__set_000164_314159", "wp2_router_optcut_explpin__set_000347_141421", "wp2_router_optcut_explpin__set_000432_161803", "wp2_router_optcut_explpin__set_000598_314159", "wp2_router_optcut_explpin__set_000673_141421", "wp2_router_optcut_explpin__set_000772_161803", "wp2_router_optcut_explpin__set_000907_314159"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: python -m pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2 spyrrow==0.10.0 scipy==1.16.3 threadpoolctl==3.6.0
+      - name: Unpack
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          echo "0b4c23f37a259d0b66efc4493b377e73dbf725061a440f556c94aa9f2aebfdf4  pack.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in pack.enc -pass env:MVP_ARTIFACT_KEY | tar xz
+      - name: Process
+        run: |
+          set -euo pipefail
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+          export GHA_ORCH_CPUS=3
+          export GHA_ORCH_SOLVER_BUDGET_S=300
+          export GHA_ORCH_RUNS_PER_JOB=2
+          export BOLT_ORIENTATION_MODE=Z
+          mkdir -p out
+          test "${GITHUB_RUN_ATTEMPT:-1}" = "1"
+          tr -d '\r' < build_spyrrow_bigjump.sh > _build_bj.sh && bash _build_bj.sh > out/build.log 2>&1 && ln -sfn patched_bigjump patched && PYTHONPATH=patched python -c "import spyrrow; assert hasattr(spyrrow, 'set_tuning')" && python -B -u sweep_pair_runner.py plan.json ${{ matrix.batch }} out > out/process.log 2>&1
+      - name: Seal
+        if: always()
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          tar czf - out | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MVP_ARTIFACT_KEY -out result.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-${{ matrix.batch }}
+          path: result.enc
+          retention-days: 7

@@ -1,0 +1,28 @@
+name: 20 job concurrency probe
+on:
+  push:
+    branches: [codex/concurrency20-20261223T104529]
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        id: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - name: Observe concurrency
+        env:
+          PROBE_ID: ${{ matrix.id }}
+        run: |
+          python3 - <<'PY'
+          import os,time,json
+          c=sorted(os.sched_getaffinity(0))
+          assert len(c)>=3
+          os.sched_setaffinity(0,c[:3])
+          print(json.dumps(dict(event='start',id=os.environ['PROBE_ID'],t=time.time(),cpus=c[:3])),flush=True)
+          time.sleep(180)
+          print(json.dumps(dict(event='end',id=os.environ['PROBE_ID'],t=time.time())),flush=True)
+          PY

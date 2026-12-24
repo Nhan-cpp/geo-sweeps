@@ -1,0 +1,56 @@
+name: Orchestrator wp23-cc-p33-mg18
+on:
+  push:
+    branches: ["codex/wp23-cc-p33-mg18"]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      max-parallel: 11
+      matrix:
+        batch: ["modeB_wp23_cc_p33__mg_A03_shirt_ls_f_v2_314159", "modeB_wp23_cc_p33__mg_A06_shirt_ls_m_v2_271828", "modeB_wp23_cc_p33__mg_B04_shorts_SMLx_v2_42", "modeB_wp23_cc_p33__mg_C03_hood_levels_v2_314159", "modeZ_wp23_cc_p33__mg_A02_jeans_slim_v2_271828", "modeZ_wp23_cc_p33__mg_A06_shirt_ls_m_v2_42", "modeZ_wp23_cc_p33__mg_B03_circskirt_SMLx_v2_314159", "modeZ_wp23_cc_p33__mg_C02_coat_pants_v2_271828", "modeZ_wp23_cc_p33__mg_C06_panel_dress_v2_42"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: python -m pip install -q numpy==2.3.5 shapely==2.1.2 psutil==7.2.2 spyrrow==0.10.0 scipy==1.16.3 threadpoolctl==3.6.0
+      - name: Unpack
+        env:
+          WP23_ARTIFACT_KEY: ${{ secrets.WP23_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          echo "c55a8fb2d0c9f2c31448d03b805c3bea72757810a50602465a54f79df1f03e66  pack.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in pack.enc -pass env:WP23_ARTIFACT_KEY | tar xz
+      - name: Process
+        run: |
+          set -euo pipefail
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+          export GHA_ORCH_CPUS=3
+          export GHA_ORCH_SOLVER_BUDGET_S=300
+          export GHA_ORCH_RUNS_PER_JOB=2
+          export BOLT_ORIENTATION_MODE=Z
+          mkdir -p out
+          test "${GITHUB_RUN_ATTEMPT:-1}" = "1"
+          tr -d '\r' < build_spyrrow_bigjump.sh > _build_bj.sh && bash _build_bj.sh > out/build.log 2>&1 && ln -sfn patched_bigjump patched && PYTHONPATH=patched python -c "import spyrrow; assert hasattr(spyrrow, 'set_tuning') and getattr(spyrrow, '__wp23_cc__', False)" && python -B -u bs_pair_runner.py plan.json ${{ matrix.batch }} out > out/process.log 2>&1
+      - name: Seal
+        if: always()
+        env:
+          WP23_ARTIFACT_KEY: ${{ secrets.WP23_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          tar czf - out | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:WP23_ARTIFACT_KEY -out result.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-${{ matrix.batch }}
+          path: result.enc
+          retention-days: 7

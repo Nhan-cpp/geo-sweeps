@@ -1,0 +1,53 @@
+name: Orchestrator smoke-5new-20x5
+on:
+  push:
+    branches: ["codex/smoke-5new-20x5"]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        batch: ["s_001", "s_006", "s_011", "s_016", "s_021", "s_026", "s_031", "s_036", "s_041", "s_046", "s_051", "s_056", "s_061", "s_066", "s_071", "s_076", "s_081", "s_086", "s_091", "s_096"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unpack
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          echo "52b2be60599330e4785a2742061c5a520f190787a827496e300e8a1d37e0cdac  pack.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in pack.enc -pass env:MVP_ARTIFACT_KEY | tar xz
+      - name: Process
+        run: |
+          set -euo pipefail
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+          export GHA_ORCH_CPUS=2
+          export GHA_ORCH_SOLVER_BUDGET_S=30
+          export GHA_ORCH_RUNS_PER_JOB=1
+          mkdir -p out
+          test "${GITHUB_RUN_ATTEMPT:-1}" = "1"
+          python -c "import json,os,platform,time,pathlib; time.sleep(25); pathlib.Path('out/smoke.json').write_text(json.dumps({'batch': '${{ matrix.batch }}', 'repo': os.environ.get('GITHUB_REPOSITORY'), 'run_id': os.environ.get('GITHUB_RUN_ID'), 'cpus': os.cpu_count(), 'host': platform.node()}))"
+      - name: Seal
+        if: always()
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          tar czf - out | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MVP_ARTIFACT_KEY -out result.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-${{ matrix.batch }}
+          path: result.enc
+          retention-days: 1

@@ -1,0 +1,11 @@
+{
+  "commit": "076018cf6153608203029e29562c36f50273b348",
+  "repo": "ContextualAI/BlitzRank",
+  "files": {
+    "LICENSE": "c26c47a2b13cc7a4f7a30d3f99ca8ba6d93530d8ad91b2a81565d9215b0a17e5",
+    "blitzrank/engine/algorithms/tournament_graph/compare_oracle.py": "35f38cd2ca35ad11e631ab74c849fbbd0343e588e9e5063ebeb74d0a620ce75c",
+    "blitzrank/engine/algorithms/tournament_graph/types.py": "89c94ba239720c4dedaf67f28210216949e4a568d82d99e6029925b223232351",
+    "blitzrank/engine/algorithms/tournament_graph/tournament_graph.py": "7ecdb0267e6188c42305de7bc11782069efebcfa048e006e3a6242107e80fb26",
+    "blitzrank/engine/algorithms/tournament_graph/tournament_graph_sort.py": "aa2a77f5d63782761c179fbacd103d744e9f9819d2342198bf1a765fdd0c4563"
+  }
+}

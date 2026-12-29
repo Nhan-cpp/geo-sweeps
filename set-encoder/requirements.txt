@@ -1,0 +1,7 @@
+torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.11.0%2Bcpu-cp314-cp314-manylinux_2_28_x86_64.whl#sha256=f8481ea9088e4e5b81178a75aabdbb658bde8639bc1a15fd5d8f930abc966735
+tokenizers==0.22.2
+safetensors==0.7.0
+numpy==2.3.5
+networkx==3.6
+pyarrow==22.0.0
+requests==2.32.5

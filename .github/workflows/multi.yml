@@ -1,0 +1,59 @@
+name: Orchestrator set-encoder-regression-1229-v5
+on:
+  push:
+    branches: ["codex/set-encoder-regression-1229-v5"]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        batch: ["cap007", "cap018", "cap029", "cap040", "cap051", "cap062", "cap073", "cap084", "cap095", "cap106", "cap117", "cap128", "cap139", "cap150", "cap161", "cap172", "cap183", "cap194", "cap205", "cap216"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.10"
+      - name: Install Python dependencies
+        run: python -m pip install -q --only-binary=torch,tokenizers,numpy,safetensors,networkx,requests --retries=5 'torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.11.0%2Bcpu-cp314-cp314-manylinux_2_28_x86_64.whl#sha256=f8481ea9088e4e5b81178a75aabdbb658bde8639bc1a15fd5d8f930abc966735' tokenizers==0.22.2 safetensors==0.7.0 numpy==2.3.5 networkx==3.6 requests==2.32.5
+      - name: Unpack
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          echo "5152b80375695342b934e6196977cc25b5009f17fa370d56235fcbd9590fcaf1  pack.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in pack.enc -pass env:MVP_ARTIFACT_KEY | tar xz
+      - name: Process
+        run: |
+          set -euo pipefail
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+          export GHA_ORCH_CPUS=4
+          export GHA_ORCH_SOLVER_BUDGET_S=3600
+          export GHA_ORCH_RUNS_PER_JOB=1
+          export CUDA_VISIBLE_DEVICES=-1
+          export PYTHONHASHSEED=20261229
+          export PYTHONUTF8=1
+          export TOKENIZERS_PARALLELISM=false
+          mkdir -p out
+          test "${GITHUB_RUN_ATTEMPT:-1}" = "1"
+          python -u worker.py ${{ matrix.batch }}
+      - name: Seal
+        if: always()
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          tar czf - out | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MVP_ARTIFACT_KEY -out result.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-${{ matrix.batch }}
+          path: result.enc
+          retention-days: 1

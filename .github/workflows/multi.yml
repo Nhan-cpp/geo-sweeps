@@ -1,0 +1,55 @@
+name: Orchestrator l04-smoke-20261230
+on:
+  push:
+    branches: ["codex/l04-smoke-20261230"]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        batch: ["or-anli-1-k3-s2", "or-mnli-c-k3-s2", "or-mnli-e-k3-s2", "or-mnli-n-k3-s2", "or-snli-c-k3-s2", "or-snli-e-k3-s2", "or-snli-n-k3-s2", "sw-A-s07", "sw-A-s17", "sw-B-s07", "sw-B-s17", "sw-C-s07", "sw-C-s17", "sw-D-s07", "sw-D-s17", "sw-E-s07", "sw-E-s17", "sy-ls025-k1-s1", "sy-ls050-k3-s2", "sy-ls100-k3-s0"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Python dependencies
+        run: python -m pip install -q numpy==2.5.5 scipy==1.18.1
+      - name: Unpack
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          echo "bb86a9586ae0ce32e09ea1cbba5a57e7e47ffa5ea15706455fe9f8560a9ef545  pack.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in pack.enc -pass env:MVP_ARTIFACT_KEY | tar xz
+      - name: Process
+        run: |
+          set -euo pipefail
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+          export GHA_ORCH_CPUS=2
+          export GHA_ORCH_SOLVER_BUDGET_S=1500
+          export GHA_ORCH_RUNS_PER_JOB=1
+          mkdir -p out
+          test "${GITHUB_RUN_ATTEMPT:-1}" = "1"
+          python -u worker.py ${{ matrix.batch }}
+      - name: Seal
+        if: always()
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          tar czf - out | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MVP_ARTIFACT_KEY -out result.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-${{ matrix.batch }}
+          path: result.enc
+          retention-days: 7

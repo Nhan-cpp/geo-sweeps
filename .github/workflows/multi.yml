@@ -1,0 +1,55 @@
+name: Orchestrator tspgls-expand-20261230
+on:
+  push:
+    branches: ["codex/tspgls-expand-20261230"]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        batch: ["tx-n100-h00-b3", "tx-n100-h02-b1", "tx-n100-h04-b3", "tx-n100-h07-b1", "tx-n100-h09-b3", "tx-n100-h12-b1", "tx-n100-h14-b3", "tx-n100-h17-b1", "tx-n100-h19-b3", "tx-n100-h22-b1", "tx-n100-h24-b3", "tx-n100-h27-b1", "tx-n100-h29-b3", "tx-n100-h32-b1", "tx-n100-h34-b3", "tx-n100-h37-b1", "tx-n100-h39-b3", "tx-n200-h03-b1", "tx-n200-h08-b1", "tx-n200-h13-b1", "tx-n200-h18-b1", "tx-n200-h23-b1", "tx-n200-h28-b1", "tx-n200-h33-b1", "tx-n200-h38-b1", "tx-tune-k1-1"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Python dependencies
+        run: python -m pip install -q numpy==2.5.5
+      - name: Unpack
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          echo "671ffd2c74baab0c12a14bfd4389a170a12bcd9b213e9f6973baa4c2b56ea2b0  pack.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in pack.enc -pass env:MVP_ARTIFACT_KEY | tar xz
+      - name: Process
+        run: |
+          set -euo pipefail
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+          export GHA_ORCH_CPUS=2
+          export GHA_ORCH_SOLVER_BUDGET_S=2700
+          export GHA_ORCH_RUNS_PER_JOB=1
+          mkdir -p out
+          test "${GITHUB_RUN_ATTEMPT:-1}" = "1"
+          python -u worker.py ${{ matrix.batch }}
+      - name: Seal
+        if: always()
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          tar czf - out | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MVP_ARTIFACT_KEY -out result.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-${{ matrix.batch }}
+          path: result.enc
+          retention-days: 7

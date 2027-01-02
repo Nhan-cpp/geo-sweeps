@@ -1,0 +1,56 @@
+name: Orchestrator g26-threads-20270102t135145z
+on:
+  push:
+    branches: ["codex/g26-threads-20270102t135145z"]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        batch: ["q007", "q018", "q030"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: python -m pip install -q torch==2.6.0+cpu --extra-index-url https://download.pytorch.org/whl/cpu einops==0.8.1 local-attention==1.11.2 reformer-pytorch==1.4.4 numpy==2.1.2 scipy==1.16.3 scikit-learn==1.7.2 pandas==2.3.3 matplotlib==3.10.8 sktime==0.40.1 sympy==1.13.1 PyWavelets==1.9.0 datasets==4.5.0 tqdm==4.66.5 patool==4.0.3 huggingface_hub==0.36.0
+      - name: Unpack
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          echo "95e0c85b0ec2719ab267c57801c809098079dbbea189b80b0028143bc80e8cd5  pack.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in pack.enc -pass env:MVP_ARTIFACT_KEY | tar xz
+      - name: Process
+        run: |
+          set -euo pipefail
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+          export GHA_ORCH_CPUS=4
+          export GHA_ORCH_SOLVER_BUDGET_S=2400
+          export GHA_ORCH_RUNS_PER_JOB=1
+          export G26_DEVICE=cpu
+          mkdir -p out
+          test "${GITHUB_RUN_ATTEMPT:-1}" = "1"
+          python -u worker.py ${{ matrix.batch }}
+      - name: Seal
+        if: always()
+        env:
+          MVP_ARTIFACT_KEY: ${{ secrets.MVP_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          tar czf - out | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MVP_ARTIFACT_KEY -out result.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-${{ matrix.batch }}
+          path: result.enc
+          retention-days: 7
